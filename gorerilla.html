@@ -73,7 +73,7 @@ function createItem(kind,pos){
  else if(kind==='log'){m=mat(0x705039);const o=new THREE.Mesh(new THREE.CylinderGeometry(.28,.32,2.4,8),m);o.rotation.z=Math.PI/2;o.castShadow=true;g.add(o);}
  else if(kind==='rock'){const o=new THREE.Mesh(new THREE.DodecahedronGeometry(.75,0),mat(0x687465));o.scale.set(1.2,.8,1);o.castShadow=true;g.add(o);}
  else if(kind==='torch'){const pole=box(.13,1.5,.13,mat(0x654326),0,.7,0);g.add(pole);const flame=new THREE.Mesh(new THREE.IcosahedronGeometry(.28,1),new THREE.MeshStandardMaterial({color:0xffa43a,emissive:0xff5a12,emissiveIntensity:1.5}));flame.position.y=1.55;g.add(flame);const light=new THREE.PointLight(0xff963b,2,8);light.position.y=1.6;g.add(light);}
- else if(kind==='shelter'){const wood=mat(0x775033);g.add(box(3,.18,2.5,wood,0,1.2,0));const roof=new THREE.Mesh(new THREE.ConeGeometry(2.1,1.5,4),mat(0x4e4934));roof.rotation.y=Math.PI/4;roof.position.y=2;roof.scale.z=.8;g.add(roof);for(let x of [-1.35,1.35])for(let z of [-1,1])g.add(box(.16,2,.16,wood,x,.95,z);}
+ else if(kind==='shelter'){const wood=mat(0x775033);g.add(box(3,.18,2.5,wood,0,1.2,0));const roof=new THREE.Mesh(new THREE.ConeGeometry(2.1,1.5,4),mat(0x4e4934));roof.rotation.y=Math.PI/4;roof.position.y=2;roof.scale.z=.8;g.add(roof);for(let x of [-1.35,1.35])for(let z of [-1,1])g.add(box(.16,2,.16,wood,x,.95,z));}
  else if(kind==='tree'){const trunk=box(.25,2,.25,mat(0x61452d),0,1,0);g.add(trunk);for(let j=0;j<3;j++){const c=new THREE.Mesh(new THREE.ConeGeometry(1.1-j*.18,1.8,6),mat([0x31543a,0x3c6542,0x476e47][j]));c.position.y=1.4+j*.65;g.add(c);}}
  g.position.copy(pos);g.position.y=Math.max(.25,g.position.y);g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});addObj(g,kind);return g;
 }
