@@ -1,12 +1,12 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>MONKE SANDBOX</title>
 <meta name="description" content="MONKE SANDBOX - a VR physics sandbox. Spawn crates, barrels and ragdolls, throw everything around.">
 <style>
 @font-face{font-family:x;src:local('Arial Narrow'),local('Helvetica Neue Condensed Bold')}
-html,body{margin:0;height:100%;background:#0d0f0c;color:#e9ece4;font-family:"Helvetica Neue",Helvetica,Arial,sans-serif;overflow:hidden}
+html,body{margin:0;height:100%;touch-action:manipulation;background:#0d0f0c;color:#e9ece4;font-family:"Helvetica Neue",Helvetica,Arial,sans-serif;overflow:hidden}
 canvas{display:block}
-#start{position:fixed;inset:0;z-index:10;display:grid;grid-template-columns:minmax(320px,520px) 1fr;background:#0d0f0c}
+#start{position:fixed;inset:0;z-index:10;display:grid;grid-template-columns:minmax(320px,520px) 1fr;background:#0d0f0c;overflow-y:auto;-webkit-overflow-scrolling:touch}
 #start .l{padding:56px 52px;display:flex;flex-direction:column;gap:22px;border-right:1px solid #262b22;background:#10130e}
 #start .mark{font-weight:800;font-size:64px;line-height:.88;letter-spacing:-2px;text-transform:uppercase}
 #start .mark span{display:block;color:#9fd356}
@@ -27,6 +27,7 @@ canvas{display:block}
 #hud{position:fixed;left:16px;bottom:14px;z-index:5;font:600 12px "Helvetica Neue",Arial,sans-serif;letter-spacing:1px;color:#e9ece4;text-shadow:0 1px 2px #000;pointer-events:none}
 #cross{position:fixed;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:#e9ece4;box-shadow:0 0 0 1px #000;z-index:5;display:none;pointer-events:none}
 @media (max-width:820px){#start{grid-template-columns:1fr}#start .r{display:none}}
+@media (max-height:560px){#start .l{padding:18px 26px;gap:10px}#start .mark{font-size:38px}#start .tag{font-size:13px}#start button{padding:11px 14px}#start input{padding:9px 12px}#start .keys{display:none}#start{grid-template-columns:minmax(300px,440px) 1fr}}
 </style></head><body>
 <div id="start">
   <div class="l">
@@ -114,8 +115,8 @@ function respawn(){rig.position.set(0,0,4);vel.set(0,0,0);flatVy=0;say('You fell
 function haptic(h,s){try{const a=h.src&&h.src.gamepad&&h.src.gamepad.hapticActuators;if(a&&a[0])a[0].pulse(s,30);}catch(e){}}
 // flat screen
 let flatVy=0,dragging=false,dragMoved=0;
-function flatUpdate(dt){const mx=(keys.KeyD?1:0)-(keys.KeyA?1:0),mz=(keys.KeyS?1:0)-(keys.KeyW?1:0);rig.rotation.y=yaw;camera.rotation.x=pitch;
-  if(mx||mz){const c=Math.cos(yaw),s=Math.sin(yaw),sp=keys.ShiftLeft?6:3.6;vel.x=(mx*c+mz*s)*sp;vel.z=(-mx*s+mz*c)*sp;}else{vel.x*=.8;vel.z*=.8;}
+function flatUpdate(dt){const J=window.JOY||{x:0,y:0};const mx=Math.max(-1,Math.min(1,(keys.KeyD?1:0)-(keys.KeyA?1:0)+J.x)),mz=Math.max(-1,Math.min(1,(keys.KeyS?1:0)-(keys.KeyW?1:0)+J.y));rig.rotation.y=yaw;camera.rotation.x=pitch;
+  if(Math.abs(mx)+Math.abs(mz)>.05){const c=Math.cos(yaw),s=Math.sin(yaw),sp=keys.ShiftLeft?6:3.6;vel.x=(mx*c+mz*s)*sp;vel.z=(-mx*s+mz*c)*sp;}else{vel.x*=.8;vel.z*=.8;}
   const nx=rig.position.x+vel.x*dt,nz=rig.position.z+vel.z*dt;let blocked=false;for(const B of STATIC){if(nx>B.min.x-.25&&nx<B.max.x+.25&&nz>B.min.z-.25&&nz<B.max.z+.25&&B.max.y>rig.position.y+.45&&B.min.y<rig.position.y+1.6)blocked=true;}if(!blocked){rig.position.x=nx;rig.position.z=nz;}
   const g=groundUnder(rig.position.x,rig.position.z,rig.position.y+.45);flatVy-=9.8*dt;if(keys.Space&&g>-900&&rig.position.y<=g+.02)flatVy=5.2;rig.position.y+=flatVy*dt;if(g>-900&&rig.position.y<g&&rig.position.y>g-1.5){rig.position.y=g;flatVy=0;}if(rig.position.y<-40)respawn();
   rig.updateMatrixWorld(true);camera.getWorldPosition(_hw);const fw=new V3();camera.getWorldDirection(fw);const rt=new V3(Math.cos(yaw),0,-Math.sin(yaw));const q=camera.getWorldQuaternion(new Q());hands.forEach((h,k)=>{h.vp.copy(_hw).addScaledVector(fw,.5).addScaledVector(rt,(k?1:-1)*.22).add(new V3(0,-.3,0));h.q.copy(q);});}
@@ -319,7 +320,7 @@ addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='Tab'){e.preventDef
 renderer.domElement.addEventListener('mousedown',e=>{if(!started||renderer.xr.isPresenting)return;mouseDown=true;dragMoved=0;});
 addEventListener('mousemove',e=>{if(!mouseDown||!started||renderer.xr.isPresenting)return;dragMoved+=Math.abs(e.movementX)+Math.abs(e.movementY);if(!flatHeld){yaw-=e.movementX*.004;pitch=Math.max(-1.4,Math.min(1.4,pitch-e.movementY*.004));}else{yaw-=e.movementX*.003;pitch=Math.max(-1.4,Math.min(1.4,pitch-e.movementY*.003));}});
 addEventListener('mouseup',e=>{if(!started||renderer.xr.isPresenting)return;mouseDown=false;if(flatHeld){const h=hands[1];grabEnd(h);flatHeld=null;return;}if(dragMoved<6)flatClick();});
-function flatClick(){camera.getWorldPosition(_hw);const d=new V3();camera.getWorldDirection(d);const pr=panelRay(_hw,d);if(pr){pr.P.click(pr.hit.uv.x,pr.hit.uv.y);return;}if(GUN){gun.position.copy(_hw).addScaledVector(d,.4).add(new V3(0,-.12,0));gun.quaternion.copy(camera.getWorldQuaternion(new Q()));gun.updateMatrixWorld(true);gunCd=0;fireGun();return;}
+function flatClick(nx,ny){camera.getWorldPosition(_hw);const d=new V3();if(nx!==undefined){RC.setFromCamera({x:nx,y:ny},camera);d.copy(RC.ray.direction);}else camera.getWorldDirection(d);const pr=panelRay(_hw,d);if(pr){pr.P.click(pr.hit.uv.x,pr.hit.uv.y);return;}if(GUN){gun.position.copy(_hw).addScaledVector(d,.4).add(new V3(0,-.12,0));gun.quaternion.copy(camera.getWorldQuaternion(new Q()));gun.updateMatrixWorld(true);gunCd=0;fireGun();return;}
   // grab what you're looking at: hold it in front of you, drag to aim, let go to throw
   RC.set(_hw,d);RC.far=4;const meshes=[];BODIES.forEach(b=>{if(b.mesh)meshes.push(b.mesh);if(b.parts)b.parts.forEach(p=>meshes.push(p));});const hit=RC.intersectObjects(meshes,true)[0];if(!hit)return;let o=hit.object,b=null;while(o&&!b){b=BODIES.find(x=>x.mesh===o||(x.parts&&x.parts.includes(o)));o=o.parent;}if(!b)return;
   let bi=-1,bd=1e9;b.ps.forEach(P=>{const dd=P.p.distanceTo(hit.point);if(dd<bd){bd=dd;bi=P;}});const h=hands[1];h.held={b,P:bi,w0:bi.w};bi.pin=bi.p.clone();bi.w=0;b.held=true;flatHeld={dist:Math.min(2,hit.distance)};}
@@ -356,4 +357,55 @@ document.getElementById('vrBtn').onclick=async()=>{if(!navigator.xr){document.ge
 rig.position.set(0,0,4);
 if(window.HERO)document.getElementById('hero').src=window.HERO;
 window.__sb={spawnItem,spawnRag,BODIES,PS,hands,menuToggle,MENU,BOARD,ITEMS,respawn,speak,grabStart,grabEnd};
+// ===================== PHONE CONTROLS =====================
+window.MOBCFG={accent:'#9fd356',tapName:'grab / spawn',active:()=>started&&!renderer.xr.isPresenting,
+  look:(dx,dy)=>{yaw-=dx*.006;pitch=Math.max(-1.4,Math.min(1.4,pitch-dy*.006));},
+  tap:(x,y)=>{if(flatHeld){const d=new V3();camera.getWorldDirection(d);hands[1].sv.copy(d).multiplyScalar(7).add(new V3(0,1.5,0));grabEnd(hands[1]);flatHeld=null;return;}flatClick(x/innerWidth*2-1,-(y/innerHeight)*2+1);},
+  buttons:[{t:'MENU',down:()=>menuToggle()},{t:'JUMP',down:()=>{keys.Space=true;},up:()=>{keys.Space=false;}},{t:'GUN',down:()=>{GUN=!GUN;say(GUN?'Spawn gun ON - tap to shoot':'Spawn gun OFF');},on:()=>GUN},{t:'NEXT',down:()=>{SEL=(SEL+1)%ITEMS.length;LS.set('sel',SEL);say('Selected: '+ITEMS[SEL].n);}}]};
+// ===================== PHONE CONTROLS: animated joystick (bottom left) to move, drag the screen to look, tap = action, buttons on the right =====================
+window.JOY={x:0,y:0,on:false};
+(function(){const touch=('ontouchstart' in window)||navigator.maxTouchPoints>0||/[?&]mobile=1/.test(location.search);if(!touch)return;
+  const C=window.MOBCFG;if(!C)return;const A=C.accent||'#9fd356';
+  const css=document.createElement('style');css.textContent=`
+#mob{position:fixed;inset:0;z-index:40;pointer-events:none;display:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#joy{position:absolute;left:28px;bottom:28px;width:150px;height:150px;pointer-events:auto;touch-action:none}
+#joy .base{position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle,rgba(20,22,20,.28) 0,rgba(20,22,20,.5) 70%);border:2px solid rgba(255,255,255,.28);box-sizing:border-box}
+#joy .ring{position:absolute;inset:-6px;border-radius:50%;border:3px solid ${A};opacity:0;transform:scale(.9);transition:opacity .2s,transform .2s}
+#joy.on .ring{opacity:.85;transform:scale(1);animation:joyPulse 1.1s ease-out infinite}
+@keyframes joyPulse{0%{box-shadow:0 0 0 0 ${A}99}100%{box-shadow:0 0 0 22px ${A}00}}
+#joy .chev{position:absolute;width:0;height:0;border:8px solid transparent;opacity:.35;transition:opacity .1s}
+#joy .cu{left:67px;top:8px;border-bottom:10px solid #fff;border-top:0}#joy .cd{left:67px;bottom:8px;border-top:10px solid #fff;border-bottom:0}
+#joy .cl{top:67px;left:8px;border-right:10px solid #fff;border-left:0}#joy .cr{top:67px;right:8px;border-left:10px solid #fff;border-right:0}
+#knob{position:absolute;left:45px;top:45px;width:60px;height:60px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffffff 0,#dfe3dc 45%,#a9aea5 100%);box-shadow:0 6px 14px rgba(0,0,0,.45),inset 0 -3px 6px rgba(0,0,0,.18);transition:transform .18s cubic-bezier(.3,1.6,.5,1)}
+#joy:not(.on) #knob{animation:knobIdle 2.4s ease-in-out infinite}
+@keyframes knobIdle{0%,100%{transform:translate(0,0) scale(1)}50%{transform:translate(0,-4px) scale(1.04)}}
+#joy.on #knob{transition:none;background:radial-gradient(circle at 35% 30%,#ffffff 0,${A} 60%,#4a5a3a 100%)}
+#mbtns{position:absolute;right:20px;bottom:24px;display:grid;grid-template-columns:repeat(2,68px);gap:12px;pointer-events:auto}
+.mb{width:68px;height:68px;border-radius:50%;background:rgba(20,22,20,.5);border:2px solid rgba(255,255,255,.3);color:#fff;font:700 12px "Helvetica Neue",Arial,sans-serif;letter-spacing:.5px;display:flex;align-items:center;justify-content:center;text-align:center;touch-action:none;box-sizing:border-box;transition:transform .08s,background .08s}
+.mb.down{transform:scale(.9);background:${A};color:#111;border-color:${A}}
+.mb.on{border-color:${A};color:${A}}
+#mobhint{position:absolute;left:50%;top:14px;transform:translateX(-50%);font:600 12px "Helvetica Neue",Arial,sans-serif;color:#fff;background:rgba(0,0,0,.45);padding:6px 12px;border-radius:14px;opacity:1;transition:opacity 1s}`;
+  document.head.appendChild(css);
+  const ui=document.createElement('div');ui.id='mob';ui.innerHTML='<div id="mobhint">left stick = move &middot; drag = look &middot; tap = '+(C.tapName||'grab')+'</div><div id="joy"><div class="base"></div><div class="ring"></div><div class="chev cu"></div><div class="chev cd"></div><div class="chev cl"></div><div class="chev cr"></div><div id="knob"></div></div><div id="mbtns"></div>';document.body.appendChild(ui);
+  const joy=ui.querySelector('#joy'),knob=ui.querySelector('#knob'),ch={u:ui.querySelector('.cu'),d:ui.querySelector('.cd'),l:ui.querySelector('.cl'),r:ui.querySelector('.cr')},hint=ui.querySelector('#mobhint');
+  // buttons
+  const bw=ui.querySelector('#mbtns');(C.buttons||[]).forEach(B=>{const b=document.createElement('div');b.className='mb';b.textContent=B.t;bw.appendChild(b);
+    b.addEventListener('touchstart',e=>{e.preventDefault();e.stopPropagation();b.classList.add('down');B.down&&B.down();},{passive:false});
+    const up=e=>{e.preventDefault();e.stopPropagation();b.classList.remove('down');B.up&&B.up();};b.addEventListener('touchend',up,{passive:false});b.addEventListener('touchcancel',up,{passive:false});B.el=b;});
+  // joystick
+  let jid=null;const R=48;
+  function joySet(t){const r=joy.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;let dx=t.clientX-cx,dy=t.clientY-cy;const d=Math.hypot(dx,dy);if(d>R){dx*=R/d;dy*=R/d;}knob.style.transform='translate('+dx+'px,'+dy+'px) scale(1.06)';JOY.x=dx/R;JOY.y=dy/R;JOY.on=true;
+    ch.u.style.opacity=.35+Math.max(0,-JOY.y)*.65;ch.d.style.opacity=.35+Math.max(0,JOY.y)*.65;ch.l.style.opacity=.35+Math.max(0,-JOY.x)*.65;ch.r.style.opacity=.35+Math.max(0,JOY.x)*.65;}
+  function joyEnd(){jid=null;JOY.x=JOY.y=0;JOY.on=false;joy.classList.remove('on');knob.style.transform='';for(const k in ch)ch[k].style.opacity=.35;}
+  joy.addEventListener('touchstart',e=>{e.preventDefault();const t=e.changedTouches[0];jid=t.identifier;joy.classList.add('on');joySet(t);hint.style.opacity=0;},{passive:false});
+  // look + tap: any touch on the rest of the screen
+  const looks=new Map();
+  addEventListener('touchstart',e=>{if(!C.active())return;for(const t of e.changedTouches){if(t.target.closest&&(t.target.closest('#joy')||t.target.closest('.mb')))continue;looks.set(t.identifier,{x:t.clientX,y:t.clientY,m:0,t0:performance.now()});C.press&&C.press(t.clientX,t.clientY);}e.preventDefault();},{passive:false});
+  addEventListener('touchmove',e=>{if(!C.active())return;for(const t of e.changedTouches){if(t.identifier===jid){joySet(t);continue;}const L=looks.get(t.identifier);if(!L)continue;const dx=t.clientX-L.x,dy=t.clientY-L.y;L.m+=Math.abs(dx)+Math.abs(dy);L.x=t.clientX;L.y=t.clientY;C.look(dx,dy);hint.style.opacity=0;}e.preventDefault();},{passive:false});
+  const end=e=>{for(const t of e.changedTouches){if(t.identifier===jid){joyEnd();continue;}const L=looks.get(t.identifier);if(!L)continue;looks.delete(t.identifier);if(L.m<14&&performance.now()-L.t0<650)C.tap(t.clientX,t.clientY);C.release&&C.release();}};
+  addEventListener('touchend',end,{passive:false});addEventListener('touchcancel',end,{passive:false});
+  // show only while playing on screen
+  setInterval(()=>{const on=C.active();ui.style.display=on?'block':'none';if(!on&&jid!==null)joyEnd();(C.buttons||[]).forEach(B=>{if(B.on&&B.el)B.el.classList.toggle('on',!!B.on());});},200);
+  setTimeout(()=>{hint.style.opacity=0;},9000);
+})();
 </script></body></html>
