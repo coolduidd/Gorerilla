@@ -54,6 +54,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:sans-
   <div id="nameMsg" style="color:#ff8a7a;font:14px monospace;min-height:16px"></div>
   <button class="go" id="vrBtn">Enter VR</button>
   <button id="flatBtn">Play on screen</button>
+  <button id="dcBtn" onclick="window.open('https://discord.gg/2hfzgkmxvf','_blank')" style="background:#5865F2 !important;border-color:#7a85ff !important">💬 JOIN THE DISCORD</button>
   <button id="galBtn" style="background:#3a1a3a">LOOK AT MONSTERS</button>
   <div id="msg"></div>
   <p style="font-size:12px;opacity:.6">VR: push off the ground with your hands to move. GRIP an arm or a head and PULL to rip it off. Grab your own wrist and pull to rip your own arm off. Y = menu. Your mic is on so people can hear you.</p>
@@ -560,7 +561,7 @@ function contact(p,r){let hit=false,o=new V3();const M=MB();if(M.adv){return adv
   if(rampContact(p,r,o))hit=true;return hit?o:null;}
 function haptic(h,s){try{const a=h.src&&h.src.gamepad&&h.src.gamepad.hapticActuators;if(a&&a[0])a[0].pulse(s||.4,40);}catch(_){}}
 function computeHands(){for(const h of hands){const lp=h.c.position.clone().sub(camera.position);lp.x*=ARM;lp.z*=ARM;lp.y*=lp.y<0?1.38:ARM;lp.add(camera.position);rig.localToWorld(h.vp.copy(lp));h.c.getWorldQuaternion(h.q);}}
-function gorilla(dt){if(curMap===3&&swimTick(dt)){rig.updateMatrixWorld(true);if(!ADV.swimHold)computeHands();return;}if(pStun>0){rig.updateMatrixWorld(true);computeHands();vel.set(0,vel.y,0);return;}if(cine.on){rig.updateMatrixWorld(true);computeHands();return;}rig.updateMatrixWorld(true);computeHands();let touching=0;mv.set(0,0,0);for(const h of hands){if(h.grab||h.held){h.has=false;continue;}const o=contact(h.vp,HR);if(o){if(h.has){dl.copy(h.c.position).sub(h.prev).multiplyScalar(ARM*rig.scale.x).applyQuaternion(rig.quaternion);mv.sub(dl);}touching++;if(!h.touch)haptic(h,.3);h.touch=true;}else h.touch=false;h.prev.copy(h.c.position);h.has=true;}
+function gorilla(dt){if(curMap===3&&swimTick(dt)){rig.updateMatrixWorld(true);if(!ADV.swimHold)computeHands();return;}if(pStun>0){rig.updateMatrixWorld(true);computeHands();vel.set(0,vel.y,0);return;}if(cine.on){rig.updateMatrixWorld(true);computeHands();return;}rig.updateMatrixWorld(true);computeHands();let touching=0;mv.set(0,0,0);for(const h of hands){if(h.grab||h.held||h.ripped){h.has=false;continue;}const o=contact(h.vp,HR);if(o){if(h.has){dl.copy(h.c.position).sub(h.prev).multiplyScalar(ARM*rig.scale.x).applyQuaternion(rig.quaternion);mv.sub(dl);}touching++;if(!h.touch)haptic(h,.3);h.touch=true;}else h.touch=false;h.prev.copy(h.c.position);h.has=true;}
   if(touching){if(mv.length()>.9)mv.setLength(.9);rig.position.add(mv);const nv=mv.clone().divideScalar(dt);if(nv.length()>10)nv.setLength(10);vel.lerp(nv,.6);}else{vel.y-=9.8*dt;vel.multiplyScalar(1-.15*dt);if(rig.position.y<groundAt(camXZ().x,camXZ().z)-BODY_DROP+.06){const fr=Math.max(0,1-10*dt);vel.x*=fr;vel.z*=fr;}rig.position.addScaledVector(vel,dt);}
   {const gy=groundAt(camXZ().x,camXZ().z)-BODY_DROP;if(rig.position.y<gy){rig.position.y=gy;if(vel.y<0)vel.y=0;}}clampMap(rig.position,.4);}
 function readVR(dt){const ss=renderer.xr.getSession();if(!ss)return;for(const src of ss.inputSources){const gp=src.gamepad;if(!gp)continue;const sd=src.handedness==='left'?-1:1;let h=hands.find(x=>x.src===src);if(!h){h=hands.find(x=>x.side===sd)||hands[0];h.src=src;}if(h.side!==sd){h.side=sd;buildHands();}const g=gp.buttons[1]?gp.buttons[1].value:0,tr=gp.buttons[0]?gp.buttons[0].value:0,th=(gp.buttons[3]&&gp.buttons[3].touched)||(gp.buttons[4]&&gp.buttons[4].touched)||(gp.buttons[5]&&gp.buttons[5].touched)?1:0;
@@ -2874,7 +2875,7 @@ function ytNext(){if(!YT.list.length){flash('No songs saved yet. Paste YouTube l
 // ---------- leaderboard podium: bigger, easier to see ----------
 {const _pt=podiumTick;podiumTick=function(){const was=PIT.sig;_pt();if(PIT.sig!==was)PIT.pod.forEach((P2,i)=>{if(P2.fig){P2.fig.scale.setScalar(i===1?1.15:.95);}});};}
 // ---------- per frame ----------
-const RB_VER='ROT WARD v4';
+const RB_VER='ROT WARD v5';
 // ================= v9: IN-GAME MUSIC SEARCH (menu > MUSIC). type with the laser cursor, pick a song, audio only =================
 const SONGS=`Faint|Linkin Park|LYU-8IFcDPw|meteora rock
 In the End|Linkin Park|eVTXPUF4Oz4|hybrid theory rock
@@ -3133,7 +3134,7 @@ pickColor=function(i){const c=GCOLS[i];GCOL=c[1];LS.set('gcol',GCOL);if(GSKIN===
 {const _bh3=buildHands;buildHands=function(){_bh3();if(role==='survivor'&&GCOL!=null&&GSKIN!=='g_gor'&&GSKIN!=='g_gold')hands.forEach(h=>{if(h.mesh)swapGorMats(h.mesh,mySkinId());});};}
 {const _bm3=buildMe;buildMe=function(){const g0=GSKIN;if(role==='survivor'&&GCOL!=null&&GSKIN!=='g_gor'&&GSKIN!=='g_gold')GSKIN=mySkinId();try{_bm3();}finally{GSKIN=g0;}};}
 // ---------- TAILS: every set has one; the classic tail swings and drags on the floor ----------
-const TAILDEF={g_gor:{n:14,len:.8,r0:.065,r1:.028,grav:1,stiff:.02,dir:[0,-.6,-.8]},g_dog:{n:9,len:.42,r0:.055,r1:.04,grav:.25,stiff:.2,dir:[0,.75,-.65],wag:1},g_cat:{n:13,len:.7,r0:.03,r1:.022,grav:.3,stiff:.12,dir:[0,.6,-.8],curl:1},g_panda:{n:3,len:.1,r0:.06,r1:.05,grav:.2,stiff:.5,dir:[0,0,-1]},
+const TAILDEF={g_gor:{n:7,len:.34,r0:.055,r1:.03,grav:1,stiff:.02,dir:[0,-.6,-.8]},g_dog:{n:9,len:.42,r0:.055,r1:.04,grav:.25,stiff:.2,dir:[0,.75,-.65],wag:1},g_cat:{n:13,len:.7,r0:.03,r1:.022,grav:.3,stiff:.12,dir:[0,.6,-.8],curl:1},g_panda:{n:3,len:.1,r0:.06,r1:.05,grav:.2,stiff:.5,dir:[0,0,-1]},
   g_frog:null,g_robot:{n:12,len:.65,r0:.03,r1:.025,grav:.6,stiff:.08,dir:[0,-.4,-.9],robot:1},g_lava:{n:12,len:.65,r0:.045,r1:.02,grav:.5,stiff:.08,dir:[0,-.3,-.95],lava:1},g_gold:{n:12,len:.6,r0:.045,r1:.022,grav:.7,stiff:.06,dir:[0,-.5,-.85],gold:1}};
 const TAILS=[];const _tv=new V3(),_tw=new V3();
 function makeTail(parent,anchor,skinId){const base=(skinId||'g_gor').split('#')[0],T0=TAILDEF[base];if(!T0)return null;const S=gskinMats(skinId||'g_gor');const mat=T0.robot?std(0x6a7076,.3,.8):T0.lava?new THREE.MeshStandardMaterial({color:0x2a1410,emissive:0x8a2000,roughness:.7}):T0.gold?std(0xe8b830,.25,.85):S.fur;
@@ -3633,8 +3634,8 @@ function buildStation(){const Mp=MAPS[6];Mp.h=ST.WZ;Mp.wh=ST.TOP;const cx=Mp.cx,
     bx(0,(DH+TOP)/2,z,D1-D0,TOP-DH,.3,M.wall,7.6);bx((W0+W1)/2,WY0/2,z,W1-W0,WY0,.3,M.wall,7.6);bx((W0+W1)/2,(WY1+TOP)/2,z,W1-W0,TOP-WY1,.3,M.wall,7.6);
     P(scene,boxG,new THREE.MeshStandardMaterial({color:0x9ab8c8,transparent:true,opacity:.22,roughness:.05,metalness:.4,depthWrite:false}),cx+(W0+W1)/2,(WY0+WY1)/2,cz+z,W1-W0,WY1-WY0,.03);
     for(const [x0,x1,y0,y1] of [[D0-.12,D0,0,DH],[D1,D1+.12,0,DH],[D0-.12,D1+.12,DH,DH+.12],[W0-.1,W1+.1,WY0-.1,WY0],[W0-.1,W1+.1,WY1,WY1+.1]])P(scene,boxG,M.frame,cx+(x0+x1)/2,(y0+y1)/2,cz+z,x1-x0,y1-y0,.36);
-    ST.door={z,D0,D1,DH,W0,W1,WY0,WY1};}bx(0,TOP/2,WZ+.15,WX*2+.6,TOP,.3,M.wall,7.6);bx(-WX-.15,TOP/2,0,.3,TOP,WZ*2,M.wall,7.6);bx(WX+.15,TOP/2,0,.3,TOP,WZ*2,M.wall,7.6);
-  {const z=-WZ-.15;ob((-WX-.3-1.7)/2,z,(WX+.3-1.7)/2,.15,0,TOP);ob((1.7+3.6)/2,z,(3.6-1.7)/2,.15,0,TOP);ob((8.6+WX+.3)/2,z,(WX+.3-8.6)/2,.15,0,TOP);ob(0,z,1.7,.15,2.7,TOP);ob(6.1,z,2.5,.15,0,TOP);}ob(0,WZ+.15,WX+.3,.15,0,TOP);ob(-WX-.15,0,.15,WZ,0,TOP);ob(WX+.15,0,.15,WZ,0,TOP);
+    ST.door={z,D0,D1,DH,W0,W1,WY0,WY1};}bx(0,TOP/2,WZ+.15,WX*2+.6,TOP,.3,M.wall,7.6);{const x=-WX-.15;bx(x,TOP/2,(-WZ+8.5)/2,.3,TOP,WZ+8.5,M.wall,7.6);bx(x,TOP/2,(11.5+WZ)/2,.3,TOP,WZ-11.5,M.wall,7.6);bx(x,(2.7+TOP)/2,10,.3,TOP-2.7,3,M.wall,7.6);for(const [z0,z1,y0,y1] of [[8.38,8.5,0,2.7],[11.5,11.62,0,2.7],[8.38,11.62,2.7,2.82]])P(scene,boxG,M.frame,cx+x,(y0+y1)/2,cz+(z0+z1)/2,.36,y1-y0,z1-z0);}bx(WX+.15,TOP/2,0,.3,TOP,WZ*2,M.wall,7.6);
+  {const z=-WZ-.15;ob((-WX-.3-1.7)/2,z,(WX+.3-1.7)/2,.15,0,TOP);ob((1.7+3.6)/2,z,(3.6-1.7)/2,.15,0,TOP);ob((8.6+WX+.3)/2,z,(WX+.3-8.6)/2,.15,0,TOP);ob(0,z,1.7,.15,2.7,TOP);ob(6.1,z,2.5,.15,0,TOP);}ob(0,WZ+.15,WX+.3,.15,0,TOP);ob(-WX-.15,(-WZ+8.5)/2,.15,(WZ+8.5)/2,0,TOP);ob(-WX-.15,(11.5+WZ)/2,.15,(WZ-11.5)/2,0,TOP);ob(-WX-.15,10,.15,1.5,2.7,TOP);ob(WX+.15,0,.15,WZ,0,TOP);
   // ceiling + beams + lights
   bx(0,TOP+.05,0,WX*2,.1,WZ*2,M.dark);
   for(let z=-WZ+3;z<WZ;z+=6)bx(0,TOP-.3,z,WX*2,.6,.45,M.beam);for(const x of[-8.6,8.6,-4,4,0])bx(x,TOP-.25,0,.4,.5,WZ*2,M.beam);
@@ -3658,7 +3659,7 @@ function buildStation(){const Mp=MAPS[6];Mp.h=ST.WZ;Mp.wh=ST.TOP;const cx=Mp.cx,
     P(scene,planeG,pm,cx+x-s*.16,2.45,cz+(z0+z1)/2,z1-z0,4.9,1,0,s<0?Math.PI/2:-Math.PI/2,0);P(scene,planeG,pm,cx+x+s*.16,2.45,cz+(z0+z1)/2,z1-z0,4.9,1,0,s<0?-Math.PI/2:Math.PI/2,0);}
   // glowing white panels (frosted windows / doors) on both levels
   const panel=(x,y,z,ry,w,hh)=>{const g=new THREE.Group();g.position.set(cx+x,y,cz+z);g.rotation.y=ry;scene.add(g);P(g,boxG,M.frame,0,0,0,w+.16,hh+.16,.06);P(g,boxG,M.glow,0,0,.035,w,hh,.02);};
-  for(let z=-WZ+3;z<WZ-2;z+=5)for(const s of[-1,1]){if(Math.abs(z-1)<1)continue;panel(s*(WX-.02),1.45,z,s<0?Math.PI/2:-Math.PI/2,1.5,2.1);panel(s*(WX-.02),Y1+1.65,z+2.5,s<0?Math.PI/2:-Math.PI/2,1.8,1.6);}
+  for(let z=-WZ+3;z<WZ-2;z+=5)for(const s of[-1,1]){if(Math.abs(z-1)<1||(s<0&&Math.abs(z-10)<2.6))continue;panel(s*(WX-.02),1.45,z,s<0?Math.PI/2:-Math.PI/2,1.5,2.1);panel(s*(WX-.02),Y1+1.65,z+2.5,s<0?Math.PI/2:-Math.PI/2,1.8,1.6);}
   for(const x of[-10.5,-6,11.5])panel(x,1.45,-WZ+.02,0,1.6,2.1);for(const x of[-11,-6,6,11])panel(x,Y1+1.65,WZ-.02,Math.PI,1.8,1.6);
   // a few real lights for the bright pools of light
   RWD.lights=[];[[-11.3,3.0,-12],[11.3,3.0,8],[0,6.8,-8],[0,6.8,10]].forEach(([x,y,z])=>{const L=new THREE.PointLight(0xe6eeff,.75,16,1.5);L.position.set(cx+x,y,cz+z);L.userData.b=.75;L.userData.rw=1;scene.add(L);RWD.lights.push(L);});
@@ -3795,7 +3796,7 @@ selfRip=function(o,h){if(!o||o.ripped||!started)return;o.ripped=true;o.regrow=14
   const g=makeArmProp(o.side,mySkinId());if(o.mesh){g.position.copy(o.mesh.position);g.quaternion.copy(o.mesh.quaternion);}else g.position.copy(o.vp);scene.add(g);
   const p=detach(g,new V3(0,.5,0),new V3(rr(-2,2),rr(-2,2),rr(-2,2)),null);p.kind='arm';p.r=.16;if(h&&!h.ripped&&!h.held)grabPiece(h,p);
   for(let k=0;k<3;k++)rope(k?'fiber':'string',g,new V3(rr(-.02,.02),rr(-.02,.02),.34),4,.03,null);
-  addStump(o);const st=o.mesh&&o.mesh.userData.stump;if(st){for(let k=0;k<3;k++)rope(k===1?'string':'fiber',st,new V3(rr(-.02,.02),rr(-.02,.02),-.04),4,.032,null);emit(st,new V3(0,0,-1),5,70,2.6,null);}
+  addStump(o);const st=o.mesh&&o.mesh.userData.stump;if(st){for(let k=0;k<2;k++)rope('fiber',st,new V3(rr(-.02,.02),rr(-.02,.02),-.02),3,.018,null);emit(st,new V3(0,0,-1),5,70,2.6,null);}
   emit(g,new V3(0,0,1),3,40,1.6,null);goreBurst(o.vp.clone(),new V3(0,.6,0));haptic(o,1);if(h)haptic(h,1);RWD.ouch=1.4;flash('You ripped your own arm off! It grows back in 14 seconds.');};
 // ---------- the lobby room you spawn in (white tiles, blue walls, a computer) ----------
 const LOBBY={x:0,z:-28};
@@ -3805,7 +3806,7 @@ function buildLobby(){const Mp=MAPS[6],cx=Mp.cx,cz=Mp.cz,OB=OBSTM[6];Mp.h=34;con
   const fm=new THREE.MeshStandardMaterial({map:tileT,roughness:.4,metalness:.05}),wm=new THREE.MeshStandardMaterial({map:wT,roughness:.85});
   wbox(cx,-.05,cz+(z0+z1)/2,X*2,.1,z1-z0,fm,2);wbox(cx,H+.05,cz+(z0+z1)/2,X*2,.1,z1-z0,std(0xd8d8d6,.9),3);
   const wall=(x,z,sx,sz)=>{wbox(cx+x,H/2,cz+z,sx,H,sz,wm,3.3);OB.push({x:cx+x,z:cz+z,hx:sx/2,hz:sz/2,y0:0,hy:H,w:1});};
-  wall(-X-.15,(z0+z1)/2,.3,z1-z0);wall(X+.15,(z0+z1)/2,.3,z1-z0);wall(0,z0-.15,X*2+.6,.3);
+  wall(-X-.15,(z0-29.5)/2,.3,-29.5-z0);wall(-X-.15,(-26.5+z1)/2,.3,z1+26.5);wbox(cx-X-.15,(2.7+H)/2,cz-28,.3,H-2.7,3,wm,3.3);OB.push({x:cx-X-.15,z:cz-28,hx:.15,hz:1.5,y0:2.7,hy:H,w:1});wall(X+.15,(z0+z1)/2,.3,z1-z0);wall(0,z0-.15,X*2+.6,.3);
   const lamp=new THREE.MeshBasicMaterial({color:0xf2f6ff});for(let z=z0+2;z<z1-1;z+=3.5)for(const x of[-3.5,0,3.5])P(scene,boxG,lamp,cx+x,H-.03,cz+z,1.2,.04,.6);
   // desk + old computer that shows the public + player count
   const dx=-4.6,dz=-30.5;P(scene,boxG,std(0xe8e8e6,.6),cx+dx,.74,cz+dz,1.6,.06,.8);for(const [a,b] of[[-.72,-.33],[.72,-.33],[-.72,.33],[.72,.33]])P(scene,boxG,std(0xb8b8b8,.4,.6),cx+dx+a,.37,cz+dz+b,.05,.74,.05);OB.push({x:cx+dx,z:cz+dz,hx:.8,hz:.4,y0:0,hy:.77,w:1});
@@ -3874,8 +3875,101 @@ let W3T=0;
 
 {const _fs6=freeSpot;freeSpot=function(minFromYou){if(curMap!==6)return _fs6(minFromYou);const M=MAPS[6];for(let i=0;i<60;i++){const x=M.cx+rr(-12.5,12.5),z=M.cz+rr(-20.5,4);if(blockedAt(x,z,.6,0))continue;if(Math.hypot(x-hw.x,z-hw.z)<minFromYou)continue;return new V3(x,0,z);}return new V3(M.cx,0,M.cz);};}
 window.RBMEDIA={clips:[],photos:[],gal:[]};
+// ================= ROT WARD v5: hallways, the lanky monster, hollow mouths, scared faces, arm rips at the elbow =================
+// ---------- mouths: hollow and black inside, just a tongue (no teeth) ----------
+const MOUTH2={lip:std(0x5a2a32,.6),hole:new THREE.MeshBasicMaterial({color:0x000000}),deep:new THREE.MeshBasicMaterial({color:0x080000,side:THREE.BackSide}),tongue:std(0xc04a5e,.5)};
+// ---------- scared face (big white eyes, tiny pupils looking down, raised brows) ----------
+const HFACE_S=(()=>{const W=1024,H=512,c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d');const X=a=>(.25+a/(2*Math.PI))*W,Y=e=>(.5-e/Math.PI)*H;
+  g.drawImage(HFACE.image,0,0);// start from the normal face, then repaint the eyes + brows
+  for(const s of[-1,1]){g.fillStyle='#ece8e6';g.beginPath();g.ellipse(X(s*.33),Y(.17),.2*W/6.283,.17*H/3.1416,0,0,6.3);g.fill();}
+  for(const s of[-1,1]){g.fillStyle='#ffffff';g.beginPath();g.ellipse(X(s*.3),Y(.1),.14*W/6.283,.17*H/3.1416,s*-.1,0,6.3);g.fill();g.strokeStyle='#2a2224';g.lineWidth=4;g.stroke();
+    g.fillStyle='#0c0a0b';g.beginPath();g.ellipse(X(s*.3+s*.035),Y(.04),.045*W/6.283,.055*H/3.1416,0,0,6.3);g.fill();
+    g.strokeStyle='#8e8a8c';g.lineWidth=9;g.lineCap='round';g.beginPath();g.moveTo(X(s*.12),Y(.34));g.quadraticCurveTo(X(s*.3),Y(.36),X(s*.46),Y(.27));g.stroke();}
+  g.fillStyle='#ece8e6';g.fillRect(X(-.22),Y(-.45),X(.22)-X(-.22),Y(-.6)-Y(-.45));// no mouth line (the real mouth opens)
+  const t=new THREE.CanvasTexture(c);t.anisotropy=4;return t;})();
+const HFACEM_S=rimify(new THREE.MeshStandardMaterial({map:HFACE_S,transparent:true,alphaTest:.45,roughness:.9,polygonOffset:true,polygonOffsetFactor:-2}));
+{const _mh5=makeHead;makeHead=function(h){_mh5(h);const u=h.userData;u.faceM=h.children.find(c=>c.material===HFACEM)||null;u.fx=0;
+  if(u.mouth){u.mouth.clear();const m=u.mouth;P(m,sph,MOUTH2.lip,0,0,-.004,.058,.05,.018);P(m,sph,MOUTH2.hole,0,0,.0,.05,.043,.016);P(m,sph,MOUTH2.deep,0,0,-.03,.05,.043,.05);P(m,sph,MOUTH2.tongue,0,-.022,.008,.03,.012,.02);}return h;};}
+mouthTick=function(dt,t){headPruneT-=dt;if(headPruneT<=0){headPruneT=3;for(let i=HEADS.length-1;i>=0;i--)if(!inScene(HEADS[i]))HEADS.splice(i,1);}
+  for(const h of HEADS){const u=h.userData;if(!u.mouth)continue;const scream=u.mo&&u.mo.visible;const scared=scream||u.fx>0;
+    const tg=scream?.6+.4*Math.abs(Math.sin(t*9+u.ph)):Math.max(Math.min(1,u.talk||0),scared?.55:0);u.op+=(tg-u.op)*Math.min(1,dt*16);u.mouth.visible=u.op>.05;if(u.mouth.visible)u.mouth.scale.set(1,Math.max(.08,u.op),1);
+    if(u.faceM){const want=scared?HFACEM_S:HFACEM;if(u.faceM.material!==want)u.faceM.material=want;}}};
+// you look scared for a while after your arm comes off (other players see it)
+const ME={fx:0};
+{const _sr5=selfRip;selfRip=function(o,h){const was=o&&o.ripped;_sr5(o,h);if(o&&!was&&o.ripped)ME.fx=7;};}
+{const _st5=mpState;mpState=function(){const o=_st5();o.fx=(ME.fx>0||hands.some(x=>x.ripped))?1:0;return o;};}
+{const _mpt5=mpTick;mpTick=function(dt){_mpt5(dt);for(const [k,A] of MP.avatars){const o=MP.others.get(k);if(A.head&&o)A.head.userData.fx=o.fx?1:0;}};}
+// ---------- your arms: a forearm you can see; ripping takes it off at the elbow ----------
+{const _bh5=buildHands;buildHands=function(){_bh5();const S=gskinMats(mySkinId());hands.forEach(h=>{if(!h.mesh||isMon())return;const fa=P(h.mesh,cyl,S.fur,0,0,.17,.046,.28,.046,Math.PI/2,0,0);h.mesh.userData.fore=fa;if(h.ripped){fa.visible=false;}});};}
+addStump=function(o){if(!o.mesh)return;const ud=o.mesh.userData;if(ud.hand)ud.hand.visible=false;if(ud.fore)ud.fore.visible=false;if(ud.stump)o.mesh.remove(ud.stump);
+  const st=new THREE.Group();st.position.set(0,0,.3);const S=gskinMats(mySkinId());
+  P(st,cyl,S.fur,0,0,.05,.05,.1,.05,Math.PI/2,0,0);// what is left of the arm
+  P(st,cyl,MAT.stump,0,0,-.002,.051,.012,.051,Math.PI/2,0,0);P(st,TORL||cyl,std(0xe8d0a8,.6),0,0,-.004,.038,.038,.02);// muscle + a ring of fat
+  P(st,cyl,MAT.bone,.008,0,-.03,.014,.06,.014,Math.PI/2,0,0);P(st,sph,MAT.bone,.008,0,-.062,.019,.016,.017);P(st,sph,std(0x7a1a10,.5),.008,0,-.066,.009,.008,.006);// bone end + marrow
+  for(let k=0;k<7;k++){const a=k/7*6.283;P(st,cone,k%2?MAT.fleshWet:MAT.flesh,Math.cos(a)*.045,Math.sin(a)*.045,-.01,.012,rr(.02,.04),.008,Math.PI/2+Math.sin(a)*.5,0,-Math.cos(a)*.5);}
+  for(let k=0;k<4;k++){const a=k/4*6.283+.4;P(st,cone,S.fur,Math.cos(a)*.052,Math.sin(a)*.052,-.004,.016,.03,.008,Math.PI/2+Math.sin(a)*.7,0,-Math.cos(a)*.7);}// torn skin flaps
+  o.mesh.add(st);ud.stump=st;};
+{const _rg5=regrowArm;regrowArm=function(o){_rg5(o);if(o.mesh&&o.mesh.userData.fore)o.mesh.userData.fore.visible=true;};}
+// blood comes out of the elbow, not the hand
+{const _rt9=rbTick;const _sp=new V3();rbTick=function(dt,t,present){_rt9(dt,t,present);if(ME.fx>0)ME.fx-=dt;for(const h of hands){if(!h.ripped||!h.mesh||!h.mesh.userData.stump)continue;h.mesh.userData.stump.getWorldPosition(_sp);if(Math.random()<dt*(h.regrow>8?18:4))blood(_sp.clone(),new V3(rr(-.2,.2),-.6,rr(-.2,.2)),h.regrow>8?5:2,1.2,.014);if(Math.random()<dt*.8)decal(_sp.x,_sp.z,rr(.08,.18));}};}
+// ---------- THE LANKY: tall, thin, brown, long arms ----------
+const STK={fur:(()=>{const m=MAT.fur.clone();m.color=new THREE.Color(0x6a3a26);rimify(m);return m;})(),dark:(()=>{const m=MAT.fur.clone();m.color=new THREE.Color(0x3e2016);rimify(m);return m;})(),skin:rimify(std(0xa87a5a,.85)),sock:new THREE.MeshBasicMaterial({color:0x050202}),pup:new THREE.MeshBasicMaterial({color:0xffe6c0}),mouth:new THREE.MeshBasicMaterial({color:0x070000}),gum:std(0x5a1414,.5)};
+{const _mk5=monKind;monKind=r=>(r==='monster'||r==='stalker')?'stalker':_mk5(r);}
+{const _mm5=monMats;monMats=k=>k==='stalker'?[STK.fur,STK.fur,STK.dark]:_mm5(k);}
+function stalkHead(h){const F=STK.fur,S2=STK.skin;P(h,sph,F,0,.02,-.03,.2,.22,.21);P(h,sph,STK.dark,0,.09,.12,.16,.045,.07);// skull + heavy brow
+  P(h,sph,S2,0,-.02,.13,.15,.15,.12);P(h,sph,S2,0,-.1,.19,.12,.09,.11);// face + long muzzle
+  for(const sx of[-1,1]){P(h,sph,STK.sock,sx*.062,.035,.2,.04,.032,.02);P(h,sph,STK.pup,sx*.062,.032,.214,.008,.008,.004);P(h,sph,F,sx*.2,.02,-.02,.05,.06,.025);P(h,sph,STK.sock,sx*.02,-.07,.29,.01,.007,.006);}
+  const jaw=new THREE.Group();jaw.position.set(0,-.13,.12);h.add(jaw);P(jaw,sph,S2,0,-.035,.08,.1,.045,.09);P(jaw,sph,STK.mouth,0,-.01,.11,.075,.03,.06);P(jaw,sph,STK.gum,0,-.02,.1,.05,.012,.05);jaw.rotation.x=.25;
+  P(h,sph,STK.mouth,0,-.13,.24,.07,.028,.04);h.userData={eyes:[],ml:null,mo:null,jaw};return h;}
+{const _mhK=makeMonHead;makeMonHead=function(h,kind){kind=kind||monKind(role);if(kind==='stalker')return stalkHead(h);return _mhK(h,kind);};}
+{const _mbK=monBody;monBody=function(par,oy,oz,kind){if(kind!=='stalker'){_mbK(par,oy,oz,kind);return;}const F=STK.fur,D=STK.dark,S2=STK.skin;const Q=(g,m,x,y,z,a,b,c,rx,ry,rz)=>P(par,g,m,x,y+oy,z+oz,a,b,c,rx||0,ry||0,rz||0);
+  Q(sph,F,0,.98,-.02,.25,.24,.19);Q(sph,F,0,1.06,-.09,.24,.17,.17);Q(sph,F,0,.76,0,.17,.2,.14);Q(sph,S2,0,.8,.1,.1,.15,.06);Q(sph,F,0,.54,-.01,.18,.12,.15);
+  for(let k=0;k<4;k++)Q(cylLo,D,0,.92-k*.06,.15,.004,.18-k*.02,.004,0,0,Math.PI/2);// ribs showing
+  for(const sx of[-1,1]){capsule(par,F,new V3(sx*.1,.5+oy,oz),new V3(sx*.13,.26+oy,.03+oz),.06);capsule(par,D,new V3(sx*.13,.26+oy,.03+oz),new V3(sx*.12,.04+oy,-.01+oz),.045);Q(sph,S2,sx*.12,.03,.05,.06,.035,.11);}};}
+{const _mmK=makeMonster;makeMonster=function(kind){const M=_mmK('stalker');M.root.scale.multiplyScalar(1.08);M.arms.forEach(a=>{a.hand.traverse(o=>{if(o.material===MAT.monBloody||o.material===MAT.monSkin)o.material=STK.dark;});});return M;};}
+{const _bh6=buildHands;buildHands=function(){_bh6();if(!isMon())return;hands.forEach(h=>{if(h.mesh)h.mesh.traverse(o=>{if(o.material===MAT.monBloody||o.material===MAT.monSkin)o.material=STK.dark;});});};}
+// ---------- BE THE MONSTER: gorillas spawn in for you to hunt ----------
+{const _srR=setRole;setRole=function(r){_srR(r);if(curMap!==6||!started)return;if(r!=='survivor'){MAPS[6].n=7;resetDummies();flash('You are THE LANKY. Gorillas spawned in, hunt them!');}else if(!PUB.offline){MAPS[6].n=0;dummies.forEach(D=>scene.remove(D.root));dummies.length=0;}};}
+noBots=(function(){const _nb=noBots;return function(){if(role!=='survivor'&&started)return;_nb();};})();
+// ---------- HALLWAYS (from the recording): long white halls with a blue band, a big warehouse ----------
+function buildHalls(){const Mp=MAPS[6],cx=Mp.cx,cz=Mp.cz,OB=OBSTM[6];Mp.h=56;
+  const hallT=ctex((g,w,h)=>{const yy=m=>h-m/3.2*h;g.fillStyle='#dfe0e1';g.fillRect(0,0,w,h);noiseFill(g,w,h,4000,.02,.05,2);g.fillStyle='#16309a';g.fillRect(0,yy(1.25),w,yy(0)-yy(1.25));g.fillStyle='#0c1a5a';g.fillRect(0,yy(1.3),w,yy(1.25)-yy(1.3));g.fillStyle='#8a4a2a';g.fillRect(0,yy(.06),w,yy(0)-yy(.06));
+    for(let i=0;i<5;i++){const x=rr(0,w);g.fillStyle='rgba(60,60,60,.06)';g.fillRect(x,yy(3),rr(2,6),yy(1.3)-yy(3));}},256,256);hallT.wrapS=hallT.wrapT=THREE.RepeatWrapping;
+  const whT=ctex((g,w,h)=>{g.fillStyle='#7f93a8';g.fillRect(0,0,w,h);for(let x=0;x<w;x+=16){const gr=g.createLinearGradient(x,0,x+16,0);gr.addColorStop(0,'rgba(255,255,255,.18)');gr.addColorStop(.5,'rgba(0,0,0,.12)');gr.addColorStop(1,'rgba(255,255,255,.12)');g.fillStyle=gr;g.fillRect(x,0,16,h);}g.fillStyle='#16309a';g.fillRect(0,h*.86,w,h*.14);noiseFill(g,w,h,3000,.02,.05,2);},256,256);whT.wrapS=whT.wrapT=THREE.RepeatWrapping;
+  const tileT=ctex((g,w)=>{g.fillStyle='#cfd0cf';g.fillRect(0,0,w,w);noiseFill(g,w,w,5000,.02,.06,2);for(let i=0;i<3;i++){g.fillStyle='rgba(60,60,50,.06)';g.beginPath();g.ellipse(rr(0,w),rr(0,w),rr(10,40),rr(8,20),0,0,6.3);g.fill();}g.strokeStyle='#9c9d9b';g.lineWidth=3;for(let k=0;k<=2;k++){g.beginPath();g.moveTo(k*w/2,0);g.lineTo(k*w/2,w);g.stroke();g.beginPath();g.moveTo(0,k*w/2);g.lineTo(w,k*w/2);g.stroke();}},256);tileT.wrapS=tileT.wrapT=THREE.RepeatWrapping;
+  const ceilT=ctex((g,w)=>{g.fillStyle='#cfd0d0';g.fillRect(0,0,w,w);noiseFill(g,w,w,3000,.02,.06,1);g.strokeStyle='#9a9b9b';g.lineWidth=3;g.strokeRect(1,1,w-2,w-2);},128);ceilT.wrapS=ceilT.wrapT=THREE.RepeatWrapping;
+  const HW=new THREE.MeshStandardMaterial({map:hallT,roughness:.85}),WH=new THREE.MeshStandardMaterial({map:whT,roughness:.7,metalness:.15}),FL=new THREE.MeshStandardMaterial({map:tileT,roughness:.45,metalness:.05}),CE=new THREE.MeshStandardMaterial({map:ceilT,roughness:.9}),FR=std(0x8a8d92,.5,.3);
+  const lamp=new THREE.MeshBasicMaterial({color:0xf0f6ff});
+  // one room/corridor: floor, ceiling, lights, and walls with door gaps. sides: n=+z, s=-z, e=+x, w=-x
+  function room(x0,x1,z0,z1,H,mat,uvH,sides){wbox(cx+(x0+x1)/2,-.05,cz+(z0+z1)/2,x1-x0,.1,z1-z0,FL,2);wbox(cx+(x0+x1)/2,H+.05,cz+(z0+z1)/2,x1-x0,.1,z1-z0,CE,1.2);
+    const lx=x1-x0,lz=z1-z0;if(lx<lz){for(let z=z0+2;z<z1-1;z+=4)P(scene,boxG,lamp,cx+(x0+x1)/2,H-.03,cz+z,.5,.04,1.3);}else{for(let x=x0+2;x<x1-1;x+=4)P(scene,boxG,lamp,cx+x,H-.03,cz+(z0+z1)/2,1.3,.04,.5);}
+    for(const sd in sides){const doors=(sides[sd]||[]).slice().sort((a,b)=>a.c-b.c);const along=sd==='n'||sd==='s';const a0=along?x0:z0,a1=along?x1:z1,fix=sd==='n'?z1:sd==='s'?z0:sd==='e'?x1:x0;
+      const seg=(p0,p1,y0,y1)=>{if(p1-p0<.04)return;const m=(p0+p1)/2,L=p1-p0;const x=along?m:fix,z=along?fix:m;wbox(cx+x,(y0+y1)/2,cz+z,along?L:.3,y1-y0,along?.3:L,mat,uvH);OB.push({x:cx+x,z:cz+z,hx:along?L/2:.15,hz:along?.15:L/2,y0,hy:y1,w:1});};
+      let p=a0;for(const d of doors){const d0=d.c-d.w/2,d1=d.c+d.w/2,dh=Math.min(d.h||2.7,H);seg(p,d0,0,H);if(dh<H)seg(d0,d1,dh,H);
+        for(const [q0,q1,y0,y1] of [[d0-.1,d0,0,dh],[d1,d1+.1,0,dh],[d0-.1,d1+.1,dh,dh+.1]]){if(y1>H)continue;const m=(q0+q1)/2;P(scene,boxG,FR,cx+(along?m:fix),(y0+y1)/2,cz+(along?fix:m),along?q1-q0:.36,y1-y0,along?.36:q1-q0);}p=d1;}seg(p,a1,0,H);}}
+  const sign=(t,x,y,z,ry)=>P(scene,planeG,new THREE.MeshBasicMaterial({map:textTex([t],512,128,'rgba(0,0,0,0)','#2a2c30','bold 70px monospace'),transparent:true}),cx+x,y,cz+z,1.3,.32,1,0,ry,0);
+  // west hall out of the lobby
+  room(-27,-7,-29.5,-26.5,3.2,HW,3.2,{n:[],s:[]});
+  // long north-south hall
+  room(-30,-27,-29.5,13.5,3.2,HW,3.2,{w:[{c:0,w:3.2,h:2.9}],e:[{c:-28,w:3,h:2.9},{c:10,w:3,h:2.9}],n:[],s:[]});
+  // short hall into the station
+  room(-27,-14.3,8.5,11.5,3.2,HW,3.2,{n:[],s:[]});
+  // the warehouse
+  room(-54,-30,-12,12,7,WH,7,{n:[],s:[],w:[]});wbox(cx-30,(3.2+7)/2,cz,.3,7-3.2,24,WH,7);
+  for(const [x,z,s] of [[-48,-8,1.2],[-46.8,-8,1.2],[-48,-6.8,1.2],[-36,7,1.4],[-50,6,1],[-50,4.9,1]]){P(scene,boxG,std(0x8a6a44,.85),cx+x,s/2,cz+z,s,s,s);OB.push({x:cx+x,z:cz+z,hx:s/2,hz:s/2,y0:0,hy:s,w:1});}
+  {const y=new THREE.MeshStandardMaterial({color:0xd49a16,roughness:.6,polygonOffset:true,polygonOffsetFactor:-2});P(scene,planeG,y,cx-42,.006,cz,.25,22,1,-Math.PI/2,0,0);P(scene,planeG,y,cx-42,.006,cz-6,22,.25,1,-Math.PI/2,0,0);}
+  for(const x of[-48,-36])for(const z of[-6,6]){P(scene,cyl,lamp,cx+x,6.95,cz+z,.5,.05,.5);}
+  const L=new THREE.PointLight(0xe8f0ff,.7,22,1.5);L.position.set(cx-42,6,cz);L.userData.b=.7;scene.add(L);RWD.lights.push(L);
+  sign('SECTOR 1',-27.17,2.1,-18,-Math.PI/2);sign('SECTOR 1',-29.83,2.1,5,Math.PI/2);sign('SECTOR 2',-30.17,4.2,-6,-Math.PI/2);sign('STATION →',-20,2.4,8.67,0);
+  for(let i=0;i<10;i++){const r=rr(.15,.5);P(scene,circ,new THREE.MeshBasicMaterial({color:0x3a0504,transparent:true,opacity:rr(.5,.8),depthWrite:false}),cx+rr(-29.5,-27.5),.007,cz+rr(-28,12),r,r*rr(.5,1),1,-Math.PI/2,0,0);}
+  // discord sign in the lobby
+  P(scene,planeG,new THREE.MeshBasicMaterial({map:textTex(['JOIN THE DISCORD','discord.gg/2hfzgkmxvf'],1024,256,'#5865F2','#ffffff','bold 70px sans-serif')}),cx-4.6,2.25,cz-33.83,1.9,.48,1,0,0,0);}
+setTimeout(()=>{if(typeof MAPB!=='undefined')MAPB[6]=()=>{buildStation();buildLobby();buildHalls();};},0);
+// ---------- the controller MENU button (☰): the browser keeps it, but when you come back from its popup the game menu opens ----------
+const MB3={blur:0};
+renderer.xr.addEventListener('sessionstart',()=>{const s=renderer.xr.getSession();if(!s)return;s.addEventListener('visibilitychange',()=>{if(s.visibilityState!=='visible'){MB3.blur=performance.now();}else if(MB3.blur&&performance.now()-MB3.blur<30000){MB3.blur=0;if(started&&!menuOn&&!cine.on)setTimeout(()=>{if(!menuOn)toggleMenu();},150);}});});
 // ================= v12 START SCREEN: no music box, INFO / ROADMAP button under ENTER VR, LOOK AT MONSTERS works =================
-const RB_NOTES=[['ROT WARD v4','You now join a PUBLIC automatically (no bots in publics) and see the player count. Voice chat: talk and your gorilla mouth opens. Rip other players arms and heads off. New lobby room with a computer. New menu (press Y). Music is back with more songs (Given Up + more Linkin Park). More gore when you rip your own arm. Faces pushed in, no fingernails, thumbs close like in gorilla games.'],['ROT WARD v3','New gorillas, rip your own arm, color picker, concrete station map.']];
+const RB_NOTES=[['ROT WARD v5','NEW HALLWAYS: long white halls with blue walls from the lobby to the station, and a big warehouse. New monster: THE LANKY (tall, thin, brown). BE THE MONSTER spawns gorillas for you to hunt. Mouths are hollow and black with a tongue. Faces get SCARED when an arm comes off. Your arm now rips off at the elbow, with bone, muscle and torn skin, and you cannot move with it until it grows back. Shorter tail. Discord: discord.gg/2hfzgkmxvf'],['ROT WARD v4','Publics, voice chat, PvP ripping, lobby room, new menu, more music.']];
 const RB_OLD=['Made with the Rotbone engine'];
 const GAL2=[['ROTBONE','the original',['A = GORE SLAP sword','Rip arms, heads and bodies','Punch the chest, grab the heart']],['THE INFESTOR','bugs everywhere',['A = MAGGOT SPEW','B = BURST','Left Y = FLY SWARM']],['THE ANGLER','glowing lure',['Hold A = LURE GRENADE','B = HYPNO GLOW']],['GRAVEROT','the zombie',['A = GRAVE HANDS','B = BILE BARF','Left Y = DEATH SCREAM']],['CHAINSAW APE','the chainsaw is his hand',['Hold A = chainsaw: cuts exactly where it touches','B = CHARGE']],['TOOTHPICK','skewers you',['Hold A = spike out of your arm','Skewer the head, an arm or the body','B = FLING']],['THE CANNIBAL','eats brains',['A = BITE: brains, arms, belly','B = LUNGE']]];
 (function(){const css=document.createElement('style');css.textContent='#rbInfo,#rbGal{position:fixed;inset:0;z-index:200;background:rgba(6,0,0,.96);color:#f5e8e0;font-family:Arial,sans-serif;overflow:auto;display:none}#rbInfo .w,#rbGal .w{max-width:980px;margin:0 auto;padding:22px}#rbInfo h1,#rbGal h1{color:#ff3a2a;letter-spacing:4px;margin:6px 0}#rbInfo h2{color:#ffd24d;font-size:20px;margin:22px 0 8px}#rbInfo .n{background:#1a0606;border:1px solid #5a1410;border-radius:10px;padding:10px 14px;margin:8px 0}#rbInfo .n b{color:#ff7a5a}#rbInfo .g{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px}#rbInfo video,#rbInfo img{width:100%;border-radius:8px;border:2px solid #5a1410;background:#000}#rbInfo .cap{font-size:13px;color:#ffb0a0;margin-top:3px}.rbX{position:sticky;top:8px;float:right;background:#c8180c;color:#fff;border:0;border-radius:8px;padding:10px 18px;font-weight:bold;font-size:16px;cursor:pointer}#rbGal img{width:100%;max-width:720px;border-radius:12px;border:3px solid #6a1410;display:block;margin:0 auto}#rbGal .nav{display:flex;gap:10px;justify-content:center;margin:14px 0}#rbGal .nav button{padding:12px 22px;font-size:18px;font-weight:bold;border-radius:8px;border:0;background:#3a1010;color:#fff;cursor:pointer}#rbGal ul{font-size:17px;line-height:1.7;max-width:720px;margin:10px auto}';document.head.appendChild(css);
