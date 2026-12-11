@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>GORERILLA — Wildlands Prototype</title>
+<style>
+:root{--gold:#e6b85c;--panel:rgba(14,20,17,.88);--line:rgba(230,184,92,.55)}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#9bb5a2;color:#f2f0df;font-family:system-ui,Arial}
+canvas{display:block}#intro{position:fixed;inset:0;z-index:8;display:grid;place-items:center;background:linear-gradient(180deg,rgba(8,18,15,.5),rgba(8,18,15,.88));padding:20px}
+.card{width:min(520px,94vw);padding:28px;border:1px solid var(--line);border-radius:18px;background:rgba(13,21,18,.94);box-shadow:0 20px 80px #0008}
+h1{margin:0;color:var(--gold);letter-spacing:.14em;font-size:clamp(30px,7vw,52px)}.sub{color:#c4cdbd;line-height:1.5}
+input,button{font:inherit;border-radius:10px;border:1px solid var(--line);padding:11px 14px;background:#202d25;color:#fff}
+input{width:100%;margin:12px 0}button{cursor:pointer}button:hover{background:#384b3b}button.primary{background:#b77c35;color:#17150e;font-weight:800;border:0}
+.row{display:flex;gap:8px;flex-wrap:wrap}.row button{flex:1}
+#hud{position:fixed;inset:0;pointer-events:none;z-index:3;text-shadow:0 2px 5px #000}
+#top{position:absolute;top:12px;left:14px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.pill{background:#101a16bb;border:1px solid #d9bd7a66;border-radius:30px;padding:7px 11px;font-size:12px}
+#cross{position:absolute;left:50%;top:50%;width:7px;height:7px;border:1px solid #fff;border-radius:50%;transform:translate(-50%,-50%);box-shadow:0 0 5px #000}
+#hint{position:absolute;bottom:18px;left:50%;transform:translateX(-50%);background:#101a16cc;border:1px solid #d9bd7a66;border-radius:12px;padding:9px 14px;font-size:12px;white-space:nowrap}
+#build{position:fixed;right:14px;top:14px;z-index:4;width:210px;padding:13px;background:var(--panel);border:1px solid var(--line);border-radius:15px;display:none;backdrop-filter:blur(10px)}
+#build h3{margin:0 0 9px;color:var(--gold);letter-spacing:.12em;font-size:14px}
+#build button{width:100%;margin:3px 0;text-align:left;font-size:13px;padding:8px 10px}
+#build .small{font-size:11px;color:#c4cdbd;line-height:1.4;margin-top:7px}
+#mobile{position:fixed;bottom:22px;left:14px;z-index:5;display:none;gap:8px}
+#mobile button{pointer-events:auto;background:#15231ccc}
+@media(max-width:700px){#build{top:auto;bottom:12px;right:10px;width:164px}#build button{font-size:11px;padding:7px}#hint{bottom:12px;max-width:55vw;white-space:normal;text-align:center}#mobile{display:flex}}
+</style>
+</head>
+<body>
+<div id="intro"><div class="card">
+<h1>GORERILLA</h1><p class="sub">WILDLANDS // MULTIPLAYER SANDBOX PROTOTYPE<br>Explore the valley, grab things, build a little camp, and invite a friend.</p>
+<input id="playerName" maxlength="16" placeholder="Your player name" value="Explorer">
+<div class="row"><button class="primary" id="solo">ENTER WORLD</button><button id="host">HOST ROOM</button></div>
+<div class="row" style="margin-top:8px"><input id="roomCode" maxlength="32" placeholder="Room code / host ID" style="flex:2;width:100%;margin:0"><button id="join">JOIN</button></div>
+<p class="sub" id="netmsg" style="font-size:12px;margin-bottom:0">Desktop: WASD move · mouse look · click grab · B build menu · E interact. VR: use headset controllers.</p>
+</div></div>
+<div id="hud"><div id="top"><span class="pill">GORERILLA / WILDLANDS</span><span class="pill" id="players">Players: 1</span><span class="pill" id="netstatus">Solo world</span></div><div id="cross"></div><div id="hint">WASD move · Mouse look · Click grab/place · B build</div></div>
+<div id="build"><h3>BUILD KIT</h3><button data-item="crate">▣ Wooden crate</button><button data-item="log">━ Fallen log</button><button data-item="rock">◆ Mossy boulder</button><button data-item="torch">♨ Camp torch</button><button data-item="shelter">⌂ Small shelter</button><button data-item="tree">♣ Pine tree</button><button id="closeBuild">Close menu</button><div class="small">Choose an object, then click or trigger to place it in front of you. Grab placed objects to move them.</div></div>
+<div id="mobile"><button id="up">▲</button><button id="grab">GRAB</button><button id="menuBtn">BUILD</button></div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>
+(function(){
+'use strict';
+if(!window.THREE){document.getElementById('netmsg').textContent='3D library did not load. Check your internet connection and refresh.';return;}
+const $=id=>document.getElementById(id);
+let scene,camera,renderer,clock,player,controlsYaw=0,controlsPitch=0,started=false,buildOpen=false,selected=null,held=null,peer=null,host=false,connections=[],remotePlayers={},roomId='',name='Explorer',move={f:0,s:0},keys={},lastNet=0,objects=[],xrControllers=[];
+const raycaster=new THREE.Raycaster(),v3=new THREE.Vector3(),forward=new THREE.Vector3(),right=new THREE.Vector3();
+function mat(color,rough=1){return new THREE.MeshStandardMaterial({color,roughness:rough});}
+function box(w,h,d,m,x=0,y=0,z=0){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;return o;}
+function addObj(o,kind){o.userData.kind=kind;o.userData.netId='o'+Math.random().toString(36).slice(2,9);scene.add(o);objects.push(o);return o;}
+function terrain(){
+ const ground=new THREE.Mesh(new THREE.PlaneGeometry(260,260,80,80),mat(0x647b48));ground.rotation.x=-Math.PI/2;ground.position.y=-.08;ground.receiveShadow=true;
+ const p=ground.geometry.attributes.position;for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i);p.setZ(i,Math.sin(x*.045)*1.6+Math.cos(y*.052)*1.2+Math.sin((x+y)*.025)*1.1);}ground.geometry.computeVertexNormals();scene.add(ground);
+ const hillMat=mat(0x526b43);for(let i=0;i<18;i++){const r=8+Math.random()*13,h=3+Math.random()*8;const m=new THREE.Mesh(new THREE.SphereGeometry(1,7,5),hillMat);m.scale.set(r,h,r*.8);m.position.set((Math.random()-.5)*190,h*.15-1.5,(Math.random()-.5)*190-30);m.castShadow=true;m.receiveShadow=true;scene.add(m);}
+ const trunk=mat(0x59402b),leaf=[mat(0x294b34),mat(0x365b3b),mat(0x426842)];
+ for(let i=0;i<105;i++){let x=(Math.random()-.5)*180,z=(Math.random()-.5)*180;if(Math.abs(x)<10&&Math.abs(z)<14)continue;const h=3+Math.random()*4;const t=new THREE.Mesh(new THREE.CylinderGeometry(.18,.32,h,6),trunk);t.position.set(x,h/2,z);t.castShadow=true;scene.add(t);for(let j=0;j<3;j++){const c=new THREE.Mesh(new THREE.ConeGeometry(1.7-j*.3,2.7,6),leaf[j]);c.position.set(x,h*.55+j*.9,z);c.castShadow=true;scene.add(c);}}
+ const rockmat=mat(0x777c70);for(let i=0;i<50;i++){const r=.4+Math.random()*1.2;const o=new THREE.Mesh(new THREE.DodecahedronGeometry(r,0),rockmat);o.position.set((Math.random()-.5)*160,r*.5,(Math.random()-.5)*160);o.rotation.set(Math.random(),Math.random(),Math.random());o.castShadow=true;scene.add(o);}
+ // trail
+ const path=new THREE.Mesh(new THREE.PlaneGeometry(5,95),mat(0x98835c));path.rotation.x=-Math.PI/2;path.position.set(0,.015,-38);scene.add(path);
+}
+function makePlayer(){
+ player=new THREE.Group();scene.add(player);player.position.set(0,0,8);
+ const body=box(.55,.8,.35,mat(0x293d35),0,1.25,0);body.castShadow=true;player.add(body);
+ const head=new THREE.Mesh(new THREE.SphereGeometry(.28,12,10),mat(0x967b56));head.position.set(0,1.9,0);player.add(head);
+ const armMat=mat(0x967b56);for(const side of [-1,1]){const arm=box(.18,.7,.2,armMat,side*.42,1.25,-.03);arm.rotation.z=side*.18;player.add(arm);}
+ camera=new THREE.PerspectiveCamera(76,innerWidth/innerHeight,.1,400);camera.position.set(0,1.65,0);player.add(camera);
+}
+function createItem(kind,pos){
+ let g=new THREE.Group(),m;
+ if(kind==='crate'){m=mat(0x936437);g.add(box(1,1,1,m));const stripe=mat(0x50351f);for(let y of [-.34,.34])g.add(box(1.02,.08,1.02,stripe,0,y,0));}
+ else if(kind==='log'){m=mat(0x705039);const o=new THREE.Mesh(new THREE.CylinderGeometry(.28,.32,2.4,8),m);o.rotation.z=Math.PI/2;o.castShadow=true;g.add(o);}
+ else if(kind==='rock'){const o=new THREE.Mesh(new THREE.DodecahedronGeometry(.75,0),mat(0x687465));o.scale.set(1.2,.8,1);o.castShadow=true;g.add(o);}
+ else if(kind==='torch'){const pole=box(.13,1.5,.13,mat(0x654326),0,.7,0);g.add(pole);const flame=new THREE.Mesh(new THREE.IcosahedronGeometry(.28,1),new THREE.MeshStandardMaterial({color:0xffa43a,emissive:0xff5a12,emissiveIntensity:1.5}));flame.position.y=1.55;g.add(flame);const light=new THREE.PointLight(0xff963b,2,8);light.position.y=1.6;g.add(light);}
+ else if(kind==='shelter'){const wood=mat(0x775033);g.add(box(3,.18,2.5,wood,0,1.2,0));const roof=new THREE.Mesh(new THREE.ConeGeometry(2.1,1.5,4),mat(0x4e4934));roof.rotation.y=Math.PI/4;roof.position.y=2;roof.scale.z=.8;g.add(roof);for(let x of [-1.35,1.35])for(let z of [-1,1])g.add(box(.16,2,.16,wood,x,.95,z);}
+ else if(kind==='tree'){const trunk=box(.25,2,.25,mat(0x61452d),0,1,0);g.add(trunk);for(let j=0;j<3;j++){const c=new THREE.Mesh(new THREE.ConeGeometry(1.1-j*.18,1.8,6),mat([0x31543a,0x3c6542,0x476e47][j]));c.position.y=1.4+j*.65;g.add(c);}}
+ g.position.copy(pos);g.position.y=Math.max(.25,g.position.y);g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});addObj(g,kind);return g;
+}
+function init(){
+ scene=new THREE.Scene();scene.background=new THREE.Color(0x9bb6ad);scene.fog=new THREE.Fog(0x9bb6ad,35,180);
+ camera=new THREE.PerspectiveCamera(76,innerWidth/innerHeight,.1,400);
+ renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.8));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.xr.enabled=true;renderer.outputColorSpace=THREE.SRGBColorSpace;document.body.appendChild(renderer.domElement);
+ scene.add(new THREE.HemisphereLight(0xd8e6e1,0x536047,2));const sun=new THREE.DirectionalLight(0xffe0ad,2.3);sun.position.set(-35,55,25);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-90;sun.shadow.camera.right=90;sun.shadow.camera.top=90;sun.shadow.camera.bottom=-90;scene.add(sun);
+ terrain();makePlayer();
+ const camp=box(5,.25,4,mat(0x756044),0,.05,7);scene.add(camp);
+ for(let i=0;i<5;i++){const s=new THREE.Mesh(new THREE.DodecahedronGeometry(.28,0),mat(0x4b4b42));s.position.set((Math.random()-.5)*1.8,.28,7+(Math.random()-.5)*1.8);scene.add(s);}
+ const ring=new THREE.Mesh(new THREE.TorusGeometry(1.25,.035,8,32),mat(0xd4a14c));ring.rotation.x=Math.PI/2;ring.position.set(0,.18,7);scene.add(ring);
+ setupXR();window.addEventListener('resize',resize);renderer.setAnimationLoop(tick);
+}
+function resize(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);}
+function start(){if(started)return;started=true;name=($('playerName').value||'Explorer').trim().slice(0,16);$('intro').style.display='none';document.body.requestPointerLock?.();}
+function openBuild(){buildOpen=!buildOpen;$('build').style.display=buildOpen?'block':'none';if(buildOpen)document.exitPointerLock?.();else if(started)document.body.requestPointerLock?.();}
+function aimPoint(){camera.getWorldDirection(forward);return camera.getWorldPosition(v3).add(forward.multiplyScalar(4));}
+function nearestObject(){raycaster.setFromCamera(new THREE.Vector2(0,0),camera);const hits=raycaster.intersectObjects(objects,true);if(!hits.length)return null;let o=hits[0].object;while(o.parent&&!o.userData.kind)o=o.parent;return o.userData.kind?o:null;}
+function grab(){if(held){held=null;return;}const o=nearestObject();if(o){held=o;}}
+function place(kind){const p=aimPoint();p.y=.3;const o=createItem(kind,p);if(connections.length)broadcast({t:'spawn',kind:kind,p:[p.x,p.y,p.z],id:o.userData.netId});}
+function broadcast(data){connections.forEach(c=>{try{c.send(data)}catch(e){}});}
+function sendState(){if(!connections.length)return;const p=player.position;broadcast({t:'pos',id:peer?peer.id:'host',name:name,p:[p.x,p.y,p.z],yaw:controlsYaw});}
+function addRemote(id,d){if(remotePlayers[id])return;const g=new THREE.Group();const torso=box(.5,.8,.32,mat(0x6c9a8a),0,1.2,0);g.add(torso);const h=new THREE.Mesh(new THREE.SphereGeometry(.27,10,8),mat(0xc5a078));h.position.y=1.8;g.add(h);scene.add(g);remotePlayers[id]=g;$('players').textContent='Players: '+(1+Object.keys(remotePlayers).length);}
+function handleData(c,d){if(!d||!d.t)return;if(d.t==='pos'){addRemote(d.id,d);const g=remotePlayers[d.id];if(g){g.position.set(d.p[0],d.p[1],d.p[2]);g.rotation.y=d.yaw||0;}}if(d.t==='spawn'){if(!objects.some(o=>o.userData.netId===d.id)){const o=createItem(d.kind,new THREE.Vector3(...d.p));o.userData.netId=d.id;}}if(d.t==='bye'){if(remotePlayers[d.id]){scene.remove(remotePlayers[d.id]);delete remotePlayers[d.id];}}}
+function connectHost(){if(!window.Peer){$('netmsg').textContent='Multiplayer library did not load. Solo still works.';return;}host=true;roomId='gor-'+Math.random().toString(36).slice(2,7);peer=new Peer(roomId);$('netmsg').textContent='Creating room...';peer.on('open',id=>{$('netmsg').textContent='Room is ready. Share this code: '+id;$('roomCode').value=id;$('netstatus').textContent='Hosting '+id;});peer.on('connection',c=>{connections.push(c);c.on('data',d=>handleData(c,d));c.on('open',()=>{c.send({t:'welcome',id:c.peer});sendState();});c.on('close',()=>{connections=connections.filter(x=>x!==c);});});}
+function connectJoin(){const id=$('roomCode').value.trim();if(!id){$('netmsg').textContent='Enter a host room code first.';return;}if(!window.Peer){$('netmsg').textContent='Multiplayer library did not load.';return;}host=false;peer=new Peer();$('netmsg').textContent='Connecting to '+id+'...';peer.on('open',()=>{const c=peer.connect(id);connections=[c];c.on('open',()=>{$('netmsg').textContent='Connected! You are in the room.';$('netstatus').textContent='Room connected';c.send({t:'pos',id:peer.id,name:name,p:[player.position.x,0,player.position.z],yaw:0});});c.on('data',d=>handleData(c,d));c.on('error',e=>$('netmsg').textContent='Connection issue: '+e.type);});peer.on('error',e=>$('netmsg').textContent='Could not join: '+e.type);}
+function setupXR(){for(let i=0;i<2;i++){const c=renderer.xr.getController(i);c.addEventListener('selectstart',()=>{if(buildOpen){const b=selected||'crate';place(b);}else grab();});c.addEventListener('selectend',()=>{held=null;});scene.add(c);xrControllers.push(c);const hand=new THREE.Mesh(new THREE.SphereGeometry(.09,10,8),mat(0xd5aa7b));c.add(hand);}const btn=THREE.XRButton?.createButton(renderer,{optionalFeatures:['local-floor','hand-tracking']});if(btn){btn.style.position='fixed';btn.style.bottom='15px';btn.style.left='50%';btn.style.transform='translateX(-50%)';btn.style.zIndex='7';document.body.appendChild(btn);}}
+function tick(){if(!scene)return;const dt=Math.min(clock?clock.getDelta():.016,.05);if(!clock)clock=new THREE.Clock();if(started&&!renderer.xr.isPresenting){const speed=keys.Shift?10:5;const dir=new THREE.Vector3(move.s,0,move.f);if(dir.lengthSq()>0){dir.normalize().applyAxisAngle(new THREE.Vector3(0,1,0),controlsYaw);player.position.addScaledVector(dir,speed*dt);}player.position.x=THREE.MathUtils.clamp(player.position.x,-95,95);player.position.z=THREE.MathUtils.clamp(player.position.z,-95,95);player.rotation.y=controlsYaw;camera.rotation.order='YXZ';camera.rotation.y=0;camera.rotation.x=controlsPitch;}
+ if(held){const p=aimPoint();held.position.lerp(p,.25);}
+ if(peer&&started&&performance.now()-lastNet>100){lastNet=performance.now();sendState();}
+ renderer.render(scene,camera);}
+$('solo').onclick=()=>{init();start();};$('host').onclick=()=>{init();start();connectHost();};$('join').onclick=()=>{if(!started){init();start();}connectJoin();};
+$('build').querySelectorAll('[data-item]').forEach(b=>b.onclick=()=>{selected=b.dataset.item;place(selected);});$('closeBuild').onclick=openBuild;
+$('menuBtn').onclick=openBuild;$('grab').onclick=grab;$('up').onclick=()=>{player.position.z-=1.5;};
+document.addEventListener('keydown',e=>{keys[e.key]=true;if(e.key.toLowerCase()==='b'&&started)openBuild();if(e.key.toLowerCase()==='e'&&started)grab();if(e.key==='Escape'&&buildOpen)openBuild();});
+document.addEventListener('keyup',e=>keys[e.key]=false);
+document.addEventListener('keydown',e=>{if(e.key==='w'||e.key==='ArrowUp')move.f=1;if(e.key==='s'||e.key==='ArrowDown')move.f=-1;if(e.key==='a'||e.key==='ArrowLeft')move.s=-1;if(e.key==='d'||e.key==='ArrowRight')move.s=1;});
+document.addEventListener('keyup',e=>{if(['w','s','ArrowUp','ArrowDown'].includes(e.key))move.f=0;if(['a','d','ArrowLeft','ArrowRight'].includes(e.key))move.s=0;});
+document.addEventListener('mousemove',e=>{if(document.pointerLockElement===document.body&&!buildOpen){controlsYaw-=e.movementX*.002;controlsPitch-=e.movementY*.002;controlsPitch=THREE.MathUtils.clamp(controlsPitch,-1.35,1.35);}});
+document.addEventListener('mousedown',e=>{if(started&&!buildOpen&&e.button===0){if(!document.pointerLockElement){document.body.requestPointerLock?.();return;}if(held){held=null;}else{const o=nearestObject();if(o)held=o;}}});
+window.addEventListener('beforeunload',()=>broadcast({t:'bye',id:peer?peer.id:'host'}));
+init();
+})();
+</script>
+</body>
+</html>
