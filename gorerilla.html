@@ -101,12 +101,42 @@ function addRemote(id,d){if(remotePlayers[id])return;const g=new THREE.Group();c
 function handleData(c,d){if(!d||!d.t)return;if(d.t==='pos'){addRemote(d.id,d);const g=remotePlayers[d.id];if(g){g.position.set(d.p[0],d.p[1],d.p[2]);g.rotation.y=d.yaw||0;}}if(d.t==='spawn'){if(!objects.some(o=>o.userData.netId===d.id)){const o=createItem(d.kind,new THREE.Vector3(...d.p));o.userData.netId=d.id;}}if(d.t==='bye'){if(remotePlayers[d.id]){scene.remove(remotePlayers[d.id]);delete remotePlayers[d.id];}}}
 function connectHost(){if(!window.Peer){$('netmsg').textContent='Multiplayer library did not load. Solo still works.';return;}host=true;roomId='gor-'+Math.random().toString(36).slice(2,7);peer=new Peer(roomId);$('netmsg').textContent='Creating room...';peer.on('open',id=>{$('netmsg').textContent='Room is ready. Share this code: '+id;$('roomCode').value=id;$('netstatus').textContent='Hosting '+id;});peer.on('connection',c=>{connections.push(c);c.on('data',d=>handleData(c,d));c.on('open',()=>{c.send({t:'welcome',id:c.peer});sendState();});c.on('close',()=>{connections=connections.filter(x=>x!==c);});});}
 function connectJoin(){const id=$('roomCode').value.trim();if(!id){$('netmsg').textContent='Enter a host room code first.';return;}if(!window.Peer){$('netmsg').textContent='Multiplayer library did not load.';return;}host=false;peer=new Peer();$('netmsg').textContent='Connecting to '+id+'...';peer.on('open',()=>{const c=peer.connect(id);connections=[c];c.on('open',()=>{$('netmsg').textContent='Connected! You are in the room.';$('netstatus').textContent='Room connected';c.send({t:'pos',id:peer.id,name:name,p:[player.position.x,0,player.position.z],yaw:0});});c.on('data',d=>handleData(c,d));c.on('error',e=>$('netmsg').textContent='Connection issue: '+e.type);});peer.on('error',e=>$('netmsg').textContent='Could not join: '+e.type);}
-function setupXR(){for(let i=0;i<2;i++){const c=renderer.xr.getController(i);c.addEventListener('selectstart',()=>{if(buildOpen){const b=selected||'crate';place(b);}else grab();});c.addEventListener('selectend',()=>{held=null;});scene.add(c);xrControllers.push(c);const hand=new THREE.Mesh(new THREE.SphereGeometry(.09,10,8),mat(0xd5aa7b));c.add(hand);}const btn=THREE.XRButton?.createButton(renderer,{optionalFeatures:['local-floor','hand-tracking']});if(btn){btn.style.position='fixed';btn.style.bottom='15px';btn.style.left='50%';btn.style.transform='translateX(-50%)';btn.style.zIndex='7';document.body.appendChild(btn);}}
+function setupXR(){
+ for(let i=0;i<2;i++){
+  const c=renderer.xr.getController(i);
+  c.addEventListener('selectstart',()=>{if(buildOpen){const b=selected||'crate';place(b);}else grab();});
+  c.addEventListener('selectend',()=>{held=null;});
+  scene.add(c);xrControllers.push(c);
+  const hand=new THREE.Mesh(new THREE.SphereGeometry(.09,10,8),mat(0xd5aa7b));c.add(hand);
+ }
+ const btn=document.createElement('button');
+ btn.id='enterVR';btn.textContent='CHECKING VR...';
+ Object.assign(btn.style,{position:'fixed',bottom:'18px',left:'50%',transform:'translateX(-50%)',zIndex:'20',padding:'15px 24px',minWidth:'170px',fontSize:'16px',fontWeight:'800',background:'#b77c35',color:'#17150e',border:'2px solid #f3d18a',borderRadius:'12px',boxShadow:'0 4px 18px #0009',display:'block'});
+ document.body.appendChild(btn);
+ if(!navigator.xr){btn.textContent='VR NOT AVAILABLE';btn.disabled=true;btn.style.background='#444';return;}
+ navigator.xr.isSessionSupported('immersive-vr').then(ok=>{
+  btn.textContent=ok?'ENTER VR':'VR NOT SUPPORTED';
+  btn.disabled=!ok;if(!ok)btn.style.background='#444';
+ }).catch(()=>{btn.textContent='VR CHECK FAILED';btn.disabled=true;});
+ btn.addEventListener('click',async()=>{
+  if(!navigator.xr)return;
+  btn.disabled=true;btn.textContent='STARTING VR...';
+  try{
+   const session=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor','bounded-floor','hand-tracking']});
+   await renderer.xr.setSession(session);
+   btn.textContent='EXIT VR';btn.disabled=false;
+   session.addEventListener('end',()=>{btn.textContent='ENTER VR';});
+  }catch(err){
+   console.error('WebXR start failed:',err);
+   btn.textContent='VR FAILED - TRY AGAIN';btn.disabled=false;
+  }
+ });
+}
 function tick(){if(!scene)return;const dt=Math.min(clock?clock.getDelta():.016,.05);if(!clock)clock=new THREE.Clock();if(started&&!renderer.xr.isPresenting){const speed=keys.Shift?10:5;const dir=new THREE.Vector3(move.s,0,move.f);if(dir.lengthSq()>0){dir.normalize().applyAxisAngle(new THREE.Vector3(0,1,0),controlsYaw);player.position.addScaledVector(dir,speed*dt);}player.position.x=THREE.MathUtils.clamp(player.position.x,-95,95);player.position.z=THREE.MathUtils.clamp(player.position.z,-95,95);player.rotation.y=controlsYaw;camera.rotation.order='YXZ';camera.rotation.y=0;camera.rotation.x=controlsPitch;}
  if(held){const p=aimPoint();held.position.lerp(p,.25);}
  if(peer&&started&&performance.now()-lastNet>100){lastNet=performance.now();sendState();}
  renderer.render(scene,camera);}
-$('solo').onclick=()=>{init();start();};$('host').onclick=()=>{init();start();connectHost();};$('join').onclick=()=>{if(!started){init();start();}connectJoin();};
+$('solo').onclick=()=>{start();};$('host').onclick=()=>{start();connectHost();};$('join').onclick=()=>{if(!started)start();connectJoin();};
 $('build').querySelectorAll('[data-item]').forEach(b=>b.onclick=()=>{selected=b.dataset.item;place(selected);});$('closeBuild').onclick=openBuild;
 $('menuBtn').onclick=openBuild;$('grab').onclick=grab;$('up').onclick=()=>{player.position.z-=1.5;};
 document.addEventListener('keydown',e=>{keys[e.key]=true;if(e.key.toLowerCase()==='b'&&started)openBuild();if(e.key.toLowerCase()==='e'&&started)grab();if(e.key==='Escape'&&buildOpen)openBuild();});
