@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>BattleGlide — City Patrol</title>
+<style>
+:root{--cyan:#55e7f5;--panel:rgba(8,18,27,.82);--line:rgba(130,220,235,.35)}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101b20;color:#eafcff;font-family:Inter,system-ui,Arial;touch-action:none}
+#game{position:fixed;inset:0}canvas{display:block}
+#hud{position:fixed;inset:0;pointer-events:none}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:13px;backdrop-filter:blur(9px);box-shadow:0 8px 30px #0005}
+#brand{position:absolute;top:14px;left:14px;padding:10px 14px;font-weight:900;letter-spacing:2px;font-size:13px}
+#brand span{color:var(--cyan)}#stats{position:absolute;top:14px;right:14px;padding:10px 13px;text-align:right;font-size:12px;line-height:1.65}
+#mission{position:absolute;top:82px;left:14px;padding:11px 14px;max-width:260px;font-size:12px}
+#mission b{display:block;color:var(--cyan);font-size:10px;letter-spacing:1.5px;margin-bottom:4px}
+#hint{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-size:12px;text-shadow:0 2px 8px #000;opacity:.85}
+#cross{position:absolute;left:50%;top:50%;width:8px;height:8px;border:1px solid #dffcff;border-radius:50%;transform:translate(-50%,-50%);opacity:.7}
+#toast{position:absolute;left:50%;top:18%;transform:translateX(-50%);padding:10px 16px;font-size:12px;opacity:0;transition:opacity .2s}
+#controls{position:absolute;inset:0;pointer-events:none}
+#joy{position:absolute;left:22px;bottom:24px;width:126px;height:126px;border-radius:50%;background:#0a1728a8;border:1px solid #9debf766;pointer-events:auto;touch-action:none}
+#knob{position:absolute;left:37px;top:37px;width:50px;height:50px;border-radius:50%;background:#8beaf1a8;border:2px solid #d6ffff;box-shadow:0 0 20px #4ce7f577}
+#lookzone{position:absolute;right:0;top:22%;width:55%;height:55%;pointer-events:auto}
+.action{position:absolute;right:20px;bottom:28px;width:65px;height:65px;border-radius:50%;border:1px solid #b9f8ff99;background:#0c2838bd;color:white;font-weight:800;pointer-events:auto;touch-action:none}
+#jump{right:24px;bottom:108px}#run{right:100px;bottom:34px;width:58px;height:58px;font-size:10px}#use{right:100px;bottom:106px;width:58px;height:58px;font-size:10px}
+#menu{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(360px,calc(100% - 32px));padding:22px;text-align:center;pointer-events:auto}
+#menu h1{margin:0 0 6px;font-size:27px;letter-spacing:2px}#menu p{font-size:13px;color:#b8cbd2;line-height:1.5}
+button{cursor:pointer}#start{background:var(--cyan);color:#08212a;border:0;border-radius:9px;padding:13px 24px;font-weight:900;letter-spacing:1px}
+#help{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);font-size:10px;color:#d6e9edaa;white-space:nowrap}
+@media(min-width:800px){#joy,#lookzone,.action{display:none}#help{font-size:11px}}
+@media(max-width:500px){#stats{font-size:10px}#mission{top:76px;max-width:205px}#brand{font-size:11px}}
+</style>
+</head>
+<body>
+<div id="game"></div>
+<div id="hud">
+ <div id="brand" class="panel">BATTLE<span>GLIDE</span> <small style="color:#9db5bd;font-weight:500"> / CITY PATROL</small></div>
+ <div id="stats" class="panel">HEALTH <b id="health">100</b> <br>STAMINA <b id="stamina">100</b><br>CASH <b id="cash">$250</b></div>
+ <div id="mission" class="panel"><b>ACTIVE OBJECTIVE</b><span id="objective">Explore the city. Find the patrol cruiser.</span></div>
+ <div id="cross"></div><div id="hint">WASD to move · Mouse to look</div><div id="toast" class="panel"></div>
+ <div id="controls"><div id="joy"><div id="knob"></div></div><div id="lookzone"></div>
+ <button class="action" id="jump">JUMP</button><button class="action" id="run">SPRINT</button><button class="action" id="use">USE</button></div>
+ <div id="help">WASD MOVE · MOUSE LOOK · SHIFT SPRINT · SPACE JUMP · E INTERACT · ESC RELEASE MOUSE</div>
+ <div id="menu" class="panel"><h1>BATTLEGLIDE</h1><div style="color:var(--cyan);font-size:11px;letter-spacing:3px">OPEN CITY • FIRST-PERSON</div><p>Explore a living city, meet pedestrians, discover the patrol car and take on your first callout.</p><p><b>Desktop:</b> WASD + mouse<br><b>Touch:</b> left joystick + drag right side to look</p><button id="start">ENTER THE CITY</button></div>
+</div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+const root=document.querySelector('#game');
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x9aaeb0);scene.fog=new THREE.Fog(0x9aaeb0,65,250);
+const camera=new THREE.PerspectiveCamera(75,innerWidth/innerHeight,.1,500);camera.position.set(0,1.7,12);
+const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;root.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xdceeff,0x52604c,2));
+const sun=new THREE.DirectionalLight(0xfff1d9,2.3);sun.position.set(-40,70,35);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-90;sun.shadow.camera.right=90;sun.shadow.camera.top=90;sun.shadow.camera.bottom=-90;scene.add(sun);
+const mat=(c,r=.85,m=0)=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m});
+const grass=mat(0x526e55),asphalt=mat(0x303a40),side=mat(0x9da5a1),white=mat(0xe7e9dc),dark=mat(0x18252b),glass=new THREE.MeshStandardMaterial({color:0x284c59,roughness:.22,metalness:.35});
+function box(x,y,z,sx,sy,sz,material,shadow=true){const o=new THREE.Mesh(new THREE.BoxGeometry(sx,sy,sz),material);o.position.set(x,y,z);o.castShadow=shadow;o.receiveShadow=true;scene.add(o);return o}
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(500,500),grass);ground.rotation.x=-Math.PI/2;ground.position.y=-.08;ground.receiveShadow=true;scene.add(ground);
+function road(x,z,w,d){box(x,.005,z,w,.08,d,asphalt,false);if(w>d){for(let i=-Math.floor(w/12);i<=Math.floor(w/12);i++)box(x+i*12,.052,z,w>30?4:2,.012,.18,white,false)}}
+road(0,0,500,15);road(0,-55,500,13);road(0,55,500,13);road(-65,0,13,500);road(65,0,13,500);
+for(let x=-240;x<=240;x+=12){box(x,.09,9,.2,.02,1,white,false);box(x,.09,-9,.2,.02,1,white,false)}
+for(let z=-240;z<=240;z+=12){box(9,.09,z,1,.02,.2,white,false);box(-9,.09,z,1,.02,.2,white,false)}
+// sidewalks and blocks
+for(let x=-240;x<=240;x+=24){box(x,.08,11,24,.18,3,side,false);box(x,.08,-11,24,.18,3,side,false)}
+for(let z=-240;z<=240;z+=24){box(11,.08,z,3,.18,24,side,false);box(-11,.08,z,3,.18,24,side,false)}
+const buildingMats=[0x89999a,0x7d898b,0xb1aaa0,0x667b82,0x9b9d91].map(c=>mat(c));
+for(let gx=-4;gx<=4;gx++)for(let gz=-4;gz<=4;gz++){if(Math.abs(gx)<=1&&Math.abs(gz)<=1)continue;const x=gx*48+(Math.random()-.5)*8,z=gz*48+(Math.random()-.5)*8;const w=17+Math.random()*13,d=17+Math.random()*13,h=12+Math.random()*38;const b=box(x,h/2,z,w,h,d,buildingMats[Math.floor(Math.random()*buildingMats.length)]);for(let yy=4;yy<h-2;yy+=4)for(let xx=-w/2+2;xx<w/2-1;xx+=4){const win=box(x+xx,yy,z+d/2+.015,1.5,1.7,.04,glass,false)}}
+function tree(x,z){const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.22,.35,3,7),mat(0x574537));trunk.position.set(x,1.5,z);trunk.castShadow=true;scene.add(trunk);const crown=new THREE.Mesh(new THREE.IcosahedronGeometry(2.2,1),mat(0x355c43));crown.position.set(x,4,z);crown.castShadow=true;scene.add(crown)}
+for(let x=-210;x<=210;x+=24)for(const z of [-17,17])tree(x,z);for(let z=-210;z<=210;z+=24)for(const x of [-17,17])tree(x,z);
+// street lamps
+for(let x=-210;x<=210;x+=42)for(const z of [-14,14]){const pole=new THREE.Mesh(new THREE.CylinderGeometry(.07,.1,5,8),dark);pole.position.set(x,2.5,z);scene.add(pole);box(x+.5,4.8,z,.9,.12,.25,mat(0xe8e0b7),false)}
+// police cruiser
+const car=new THREE.Group();scene.add(car);car.position.set(5,0,5);
+const body=new THREE.Mesh(new THREE.BoxGeometry(2.25,.7,4.5),mat(0xd8dedc,.45,.25));body.position.y=.75;body.castShadow=true;car.add(body);
+const cabin=new THREE.Mesh(new THREE.BoxGeometry(1.8,.85,2.2),glass);cabin.position.set(0,1.48,-.1);car.add(cabin);
+for(const z of [-1.55,1.55])for(const x of [-1.12,1.12]){const wheel=new THREE.Mesh(new THREE.CylinderGeometry(.42,.42,.22,16),dark);wheel.rotation.z=Math.PI/2;wheel.position.set(x,.43,z);car.add(wheel)}
+const stripe=new THREE.Mesh(new THREE.BoxGeometry(2.27,.18,2.8),mat(0x172c42));stripe.position.set(0,.92,0);car.add(stripe);
+const bar=box(0,2.02,0,1.25,.18,.38,mat(0x263c48));car.add(bar);
+const red=new THREE.Mesh(new THREE.BoxGeometry(.5,.16,.32),mat(0xe43c3c,.3));red.position.set(-.34,2.13,0);car.add(red);const blue=new THREE.Mesh(new THREE.BoxGeometry(.5,.16,.32),mat(0x278bff,.3));blue.position.set(.34,2.13,0);car.add(blue);
+// pedestrian characters
+const people=[];const skin=mat(0xb98568),shirt=mat(0x263e50),pants=mat(0x202c35);
+function person(x,z){const g=new THREE.Group();g.position.set(x,0,z);scene.add(g);const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.34,.65,4,8),shirt);torso.position.y=1.12;g.add(torso);const head=new THREE.Mesh(new THREE.SphereGeometry(.24,12,10),skin);head.position.y=1.85;g.add(head);for(let s of [-1,1]){const leg=new THREE.Mesh(new THREE.CapsuleGeometry(.13,.65,3,7),pants);leg.position.set(s*.17,.42,0);g.add(leg)}people.push({g,origin:new THREE.Vector3(x,0,z),phase:Math.random()*6,speed:.5+Math.random()*.5})}
+for(let i=0;i<18;i++)person((Math.random()-.5)*150,(Math.random()-.5)*150);
+let yaw=0,pitch=0,started=false,health=100,stamina=100,cash=250,mission=0;const keys={};let joy={x:0,y:0},lookTouch=null,dragLook=false,velocityY=0,onGround=true;
+const player=new THREE.Vector3(0,0,12);const clock=new THREE.Clock();
+function toast(t){const el=document.querySelector('#toast');el.textContent=t;el.style.opacity=1;clearTimeout(toast.timer);toast.timer=setTimeout(()=>el.style.opacity=0,2200)}
+function updateObjective(){document.querySelector('#objective').textContent=mission===0?'Explore the city. Find the patrol cruiser.':mission===1?'Approach the patrol cruiser and press USE.':'Callout complete. Explore the city and meet the pedestrians.'}
+function start(){started=true;document.querySelector('#menu').style.display='none';if(innerWidth>800)renderer.domElement.requestPointerLock?.();toast('Welcome to the city. Stay alert.')}
+document.querySelector('#start').addEventListener('click',start);
+document.addEventListener('pointerlockchange',()=>{});
+document.addEventListener('mousemove',e=>{if(document.pointerLockElement===renderer.domElement&&started){yaw-=e.movementX*.0022;pitch-=e.movementY*.0018;pitch=Math.max(-1.35,Math.min(1.35,pitch))}});
+document.addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='Space'&&onGround&&started){velocityY=7;onGround=false}if(e.code==='KeyE')interact()});
+document.addEventListener('keyup',e=>keys[e.code]=false);
+function interact(){if(!started)return;const dist=player.distanceTo(new THREE.Vector3(5,0,5));if(dist<5){if(mission===0){mission=1;updateObjective();toast('Patrol cruiser located. Press USE again to start your shift.')}else if(mission===1){mission=2;cash+=150;document.querySelector('#cash').textContent='$'+cash;updateObjective();toast('SHIFT STARTED • +$150 bonus')}else toast('Cruiser radio: All units, stand by.')}else{let nearest=null,nd=999;for(const p of people){const d=player.distanceTo(p.g.position);if(d<nd){nd=d;nearest=p}}if(nd<3.5)toast('Citizen: "Pretty quiet out here today."');else toast('Nothing close enough to interact with.')}}
+document.querySelector('#use').addEventListener('pointerdown',e=>{e.preventDefault();interact()});
+document.querySelector('#jump').addEventListener('pointerdown',e=>{e.preventDefault();if(onGround){velocityY=7;onGround=false}});
+let sprintTouch=false;const runBtn=document.querySelector('#run');runBtn.addEventListener('pointerdown',e=>{e.preventDefault();sprintTouch=true});['pointerup','pointercancel','pointerleave'].forEach(n=>runBtn.addEventListener(n,()=>sprintTouch=false));
+const joyEl=document.querySelector('#joy'),knob=document.querySelector('#knob');let joyId=null;
+joyEl.addEventListener('pointerdown',e=>{joyId=e.pointerId;joyEl.setPointerCapture(joyId);moveJoy(e)});
+joyEl.addEventListener('pointermove',e=>{if(e.pointerId===joyId)moveJoy(e)});
+function moveJoy(e){const r=joyEl.getBoundingClientRect(),dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2),len=Math.hypot(dx,dy),m=Math.min(38,len),a=Math.atan2(dy,dx);joy.x=Math.cos(a)*m/38;joy.y=Math.sin(a)*m/38;knob.style.transform=`translate(${joy.x*38}px,${joy.y*38}px)`}
+function releaseJoy(){joyId=null;joy={x:0,y:0};knob.style.transform='translate(0,0)'}
+['pointerup','pointercancel','lostpointercapture'].forEach(n=>joyEl.addEventListener(n,releaseJoy));
+const look=document.querySelector('#lookzone');look.addEventListener('pointerdown',e=>{lookTouch=e.pointerId;look.setPointerCapture(lookTouch);dragLook=true;look._x=e.clientX;look._y=e.clientY});
+look.addEventListener('pointermove',e=>{if(!dragLook||e.pointerId!==lookTouch)return;const dx=e.clientX-look._x,dy=e.clientY-look._y;yaw-=dx*.006;pitch=Math.max(-1.35,Math.min(1.35,pitch-dy*.005));look._x=e.clientX;look._y=e.clientY});
+['pointerup','pointercancel','lostpointercapture'].forEach(n=>look.addEventListener(n,()=>{dragLook=false;lookTouch=null}));
+function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04);if(started){
+ const forward=(keys.KeyW?1:0)-(keys.KeyS?1:0)-joy.y,right=(keys.KeyD?1:0)-(keys.KeyA?1:0)+joy.x;const sprint=keys.ShiftLeft||keys.ShiftRight||sprintTouch;const speed=sprint&&stamina>0?10:5.3;if(sprint&&Math.abs(forward)+Math.abs(right)>.1)stamina=Math.max(0,stamina-25*dt);else stamina=Math.min(100,stamina+15*dt);
+ const dir=new THREE.Vector3(Math.sin(yaw),0,-Math.cos(yaw)),sideDir=new THREE.Vector3(Math.cos(yaw),0,Math.sin(yaw));player.addScaledVector(dir,forward*speed*dt);player.addScaledVector(sideDir,right*speed*dt);player.x=THREE.MathUtils.clamp(player.x,-235,235);player.z=THREE.MathUtils.clamp(player.z,-235,235);
+ velocityY-=18*dt;player.y+=velocityY*dt;if(player.y<0){player.y=0;velocityY=0;onGround=true}
+ camera.position.set(player.x,1.7+player.y,player.z);camera.rotation.order='YXZ';camera.rotation.set(pitch,yaw,0);
+ for(const p of people){p.phase+=dt*p.speed;p.g.position.x=p.origin.x+Math.sin(p.phase*.35)*2;p.g.position.z=p.origin.z+Math.cos(p.phase*.35)*2;p.g.rotation.y=Math.sin(p.phase*.35)}
+ document.querySelector('#stamina').textContent=Math.round(stamina);
+ const d=player.distanceTo(new THREE.Vector3(5,0,5));document.querySelector('#hint').textContent=d<5?'Press E / USE to interact':'';
+ if(d<5&&mission===0)document.querySelector('#objective').textContent='Patrol cruiser nearby — approach it.';
+}
+red.material.emissive=new THREE.Color(0x770000);blue.material.emissive=new THREE.Color(0x001177);red.visible=Math.sin(performance.now()*.012)>0;blue.visible=!red.visible;
+renderer.render(scene,camera)}
+animate();
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+</script>
+</body></html>
