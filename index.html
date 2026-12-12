@@ -7,7 +7,28 @@
 let started=false;
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x9aaeb0);scene.fog=new THREE.Fog(0x9aaeb0,65,250);
-const camera=new THREE.PerspectiveCamera(75,innerWidth/innerHeight,.1,500),renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.xr.enabled=true;document.querySelector('#game').appendChild(renderer.domElement);const vrButton=document.querySelector('#enter-vr');vrButton.addEventListener('click',async()=>{try{if(!navigator.xr)throw new Error('WebXR is unavailable. Open this game in the Meta Quest Browser.');const supported=await navigator.xr.isSessionSupported('immersive-vr');if(!supported)throw new Error('VR is not supported in this browser. Open the game directly in Quest Browser.');const session=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor','bounded-floor','hand-tracking']});await renderer.xr.setSession(session);started=true;document.querySelector('#menu').style.display='none';vrButton.style.display='none';}catch(e){console.error('VR start failed:',e);const msg=e.message||'Could not start VR. Make sure you are using the Meta Quest Browser over HTTPS.';let note=document.querySelector('#vr-error');if(!note){note=document.createElement('p');note.id='vr-error';note.style.cssText='color:#ffb6a8;font-size:12px;font-weight:700;margin:10px 0 0';vrButton.insertAdjacentElement('afterend',note)}note.textContent=msg;}});const rig=new THREE.Group();scene.add(rig);rig.add(camera);camera.position.set(0,1.7,0);const leftController=renderer.xr.getController(0),rightController=renderer.xr.getController(1);rig.add(leftController,rightController);
+const camera=new THREE.PerspectiveCamera(75,innerWidth/innerHeight,.1,500),renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.xr.enabled=true;document.querySelector('#game').appendChild(renderer.domElement);const vrButton=document.querySelector('#enter-vr');
+const vrStatus=document.createElement('p');vrStatus.id='vr-status';vrStatus.style.cssText='color:#9fefff;font-size:12px;font-weight:800;margin:10px 0 0;overflow-wrap:anywhere';vrButton.insertAdjacentElement('afterend',vrStatus);
+vrButton.addEventListener('click',async()=>{
+ vrButton.disabled=true;vrButton.textContent='CHECKING VR...';vrStatus.textContent='Checking WebXR support...';
+ try{
+  if(!window.isSecureContext)throw new Error('This page is not secure HTTPS. Open the GitHub Pages link.');
+  if(!navigator.xr)throw new Error('WebXR API is unavailable. Open this link directly in Meta Quest Browser, not inside another app.');
+  vrStatus.textContent='WebXR found. Checking immersive VR...';
+  const supported=await navigator.xr.isSessionSupported('immersive-vr');
+  if(!supported)throw new Error('This browser says immersive VR is not supported. Check Quest Browser and its permissions.');
+  vrStatus.textContent='VR supported. Requesting headset session...';
+  const session=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor','bounded-floor','hand-tracking']});
+  vrStatus.textContent='VR session started. Loading 3D view...';
+  await renderer.xr.setSession(session);
+  started=true;document.querySelector('#menu').style.display='none';
+  session.addEventListener('end',()=>{vrButton.disabled=false;vrButton.textContent='ENTER VR';vrStatus.textContent='VR session ended.'});
+ }catch(e){
+  console.error('VR start failed:',e);
+  vrStatus.textContent='VR ERROR: '+(e.message||String(e));
+  vrButton.disabled=false;vrButton.textContent='TRY ENTER VR AGAIN';
+ }
+});const rig=new THREE.Group();scene.add(rig);rig.add(camera);camera.position.set(0,1.7,0);const leftController=renderer.xr.getController(0),rightController=renderer.xr.getController(1);rig.add(leftController,rightController);
 scene.add(new THREE.HemisphereLight(0xdceeff,0x52604c,2));const sun=new THREE.DirectionalLight(0xfff1d9,2.3);sun.position.set(-40,70,35);sun.castShadow=true;scene.add(sun);
 const mat=(c,r=.85,m=0)=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m});
 function box(x,y,z,a,b,c,m){let o=new THREE.Mesh(new THREE.BoxGeometry(a,b,c),m);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;scene.add(o);return o}
