@@ -18,9 +18,8 @@ vrButton.addEventListener('click',async()=>{
  try{
   if(!window.isSecureContext){vrStatus.textContent='VR needs a secure HTTPS page. Open the GitHub Pages link.';return;}
   if(!navigator.xr){vrStatus.textContent='This browser does not expose WebXR. Open the game in Meta Quest Browser, not a normal phone/desktop tab.';return;}
-  const supported=await navigator.xr.isSessionSupported('immersive-vr');
-  if(!supported){vrStatus.textContent='Immersive VR is not supported in this browser session. Try Meta Quest Browser.';return;}
-  vrStatus.textContent='Requesting VR...';
+  // requestSession must be called directly from the button gesture; do not await a support check first.
+  vrStatus.textContent='Opening Quest VR...';
   const session=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor','bounded-floor']});
   await renderer.xr.setSession(session);
  }catch(e){vrStatus.textContent='VR could not start: '+(e?.message||String(e));}
