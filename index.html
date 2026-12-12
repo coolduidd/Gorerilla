@@ -8,7 +8,7 @@ let started=false;
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 import { VRButton } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/webxr/VRButton.js';
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x9aaeb0);scene.fog=new THREE.Fog(0x9aaeb0,65,250);
-const camera=new THREE.PerspectiveCamera(75,innerWidth/innerHeight,.1,500),renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.xr.enabled=true;document.querySelector('#game').appendChild(renderer.domElement);const oldVRButton=document.querySelector('#enter-vr');
+const camera=new THREE.PerspectiveCamera(75,innerWidth/innerHeight,.1,500),renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;renderer.xr.enabled=true;document.querySelector('#game').appendChild(renderer.domElement);const oldVRButton=document.querySelector('#enter-vr');
 const vrButton=VRButton.createButton(renderer,{optionalFeatures:['local-floor','bounded-floor','hand-tracking']});
 vrButton.id='enter-vr';
 vrButton.style.position='relative';vrButton.style.left='auto';vrButton.style.bottom='auto';vrButton.style.width='100%';vrButton.style.margin='12px 0 0';vrButton.style.padding='16px 26px';vrButton.style.background='#073447';vrButton.style.color='white';vrButton.style.border='3px solid #8defff';vrButton.style.borderRadius='14px';vrButton.style.font='bold 18px system-ui';vrButton.style.opacity='1';vrButton.style.transform='none';
@@ -19,7 +19,7 @@ renderer.xr.addEventListener('sessionstart',()=>{started=true;document.querySele
 renderer.xr.addEventListener('sessionend',()=>{started=false;document.querySelector('#menu').style.display='block';});
 window.addEventListener('unhandledrejection',e=>{vrStatus.textContent='VR ERROR: '+(e.reason?.message||String(e.reason||'Unknown error'));});
 const rig=new THREE.Group();scene.add(rig);rig.add(camera);camera.position.set(0,1.7,0);const leftController=renderer.xr.getController(0),rightController=renderer.xr.getController(1);rig.add(leftController,rightController);
-scene.add(new THREE.HemisphereLight(0xdceeff,0x52604c,2));const sun=new THREE.DirectionalLight(0xfff1d9,2.3);sun.position.set(-40,70,35);sun.castShadow=true;scene.add(sun);
+scene.add(new THREE.HemisphereLight(0xdceeff,0x52604c,2.1));const sun=new THREE.DirectionalLight(0xfff1d9,2.6);sun.position.set(-40,70,35);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-100;sun.shadow.camera.right=100;sun.shadow.camera.top=100;sun.shadow.camera.bottom=-100;scene.add(sun);
 const mat=(c,r=.85,m=0)=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m});
 function box(x,y,z,a,b,c,m){let o=new THREE.Mesh(new THREE.BoxGeometry(a,b,c),m);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;scene.add(o);return o}
 let ground=new THREE.Mesh(new THREE.PlaneGeometry(500,500),mat(0x526e55));ground.rotation.x=-Math.PI/2;ground.position.y=-.08;scene.add(ground);
@@ -28,8 +28,54 @@ function road(x,z,w,d){box(x,0,z,w,.08,d,roadmat);if(w>d)for(let i=-20;i<=20;i++
 road(0,0,500,15);road(0,-55,500,13);road(0,55,500,13);road(-65,0,13,500);road(65,0,13,500);
 for(let x=-240;x<=240;x+=24){box(x,.08,11,24,.18,3,side);box(x,.08,-11,24,.18,3,side)}for(let z=-240;z<=240;z+=24){box(11,.08,z,3,.18,24,side);box(-11,.08,z,3,.18,24,side)}
 const bm=[0x89999a,0x7d898b,0xb1aaa0,0x667b82,0x9b9d91].map(c=>mat(c));
-for(let gx=-4;gx<=4;gx++)for(let gz=-4;gz<=4;gz++){if(Math.abs(gx)<=1&&Math.abs(gz)<=1)continue;let x=gx*48+(Math.random()-.5)*8,z=gz*48+(Math.random()-.5)*8,w=17+Math.random()*13,d=17+Math.random()*13,h=12+Math.random()*38;box(x,h/2,z,w,h,d,bm[Math.floor(Math.random()*bm.length)]);for(let y=4;y<h-2;y+=4)for(let xx=-w/2+2;xx<w/2-1;xx+=4)box(x+xx,y,z+d/2+.02,1.5,1.7,.04,glass)}
-for(let x=-210;x<=210;x+=24)for(let z of [-17,17]){let t=new THREE.Mesh(new THREE.CylinderGeometry(.22,.35,3,7),mat(0x574537));t.position.set(x,1.5,z);scene.add(t);let c=new THREE.Mesh(new THREE.IcosahedronGeometry(2.2,1),mat(0x355c43));c.position.set(x,4,z);scene.add(c)}
+const trim=mat(0x34434a,.55,.2),windowMats=[mat(0x315563,.2,.45),mat(0x58717a,.24,.3),mat(0x263f4b,.2,.4)];
+for(let gx=-4;gx<=4;gx++)for(let gz=-4;gz<=4;gz++){
+ if(Math.abs(gx)<=1&&Math.abs(gz)<=1)continue;
+ let x=gx*48+(Math.random()-.5)*8,z=gz*48+(Math.random()-.5)*8,w=17+Math.random()*13,d=17+Math.random()*13,h=12+Math.random()*38;
+ box(x,h/2,z,w,h,d,bm[Math.floor(Math.random()*bm.length)]);
+ box(x,h+.15,z,w+.45,.35,d+.45,trim);
+ for(let y=3.2;y<h-1;y+=3.7){
+  for(let xx=-w/2+2;xx<w/2-1;xx+=3.5){
+   let wm=windowMats[Math.floor(Math.random()*windowMats.length)];
+   box(x+xx,y,z+d/2+.035,1.65,2.05,.08,wm);
+   box(x+xx,y-1.12,z+d/2+.09,1.8,.12,.12,trim);
+   box(x+xx,y,z-d/2-.035,1.65,2.05,.08,wm);
+  }
+  for(let zz=-d/2+2;zz<d/2-1;zz+=3.5){
+   box(x+w/2+.035,y,z+zz,.08,2.05,1.65,windowMats[1]);
+   box(x-w/2-.035,y,z+zz,.08,2.05,1.65,windowMats[0]);
+  }
+ }
+ // ground-floor shopfronts, sign band and entrance
+ box(x,.95,z+d/2+.12,w*.72,1.9,.12,glass);
+ box(x,2.15,z+d/2+.22,w*.82,.42,.18,mat(0x203b48,.4,.25));
+ box(x,h+.42,z,w*.58,.16,d*.58,trim);
+}
+// Sidewalk street furniture: lamps, benches, bins and planted trees.
+const lampMat=mat(0x26333a,.35,.7),lampGlow=new THREE.MeshStandardMaterial({color:0xffe8b5,emissive:0xffc86a,emissiveIntensity:1.8});
+for(let x=-210;x<=210;x+=24)for(let z of [-17,17]){
+ let t=new THREE.Mesh(new THREE.CylinderGeometry(.22,.35,3,9),mat(0x574537));t.position.set(x,1.5,z);scene.add(t);
+ let crown=new THREE.Mesh(new THREE.IcosahedronGeometry(2.2,1),mat(0x355c43));crown.position.set(x,4,z);crown.castShadow=true;scene.add(crown);
+}
+for(let x=-216;x<=216;x+=36)for(let z of [-15,15]){
+ let pole=new THREE.Mesh(new THREE.CylinderGeometry(.09,.13,5.5,8),lampMat);pole.position.set(x,2.75,z);scene.add(pole);
+ let arm=box(x+.65,5.25,z,.95,.12,.12,lampMat);let bulb=new THREE.Mesh(new THREE.BoxGeometry(.55,.16,.35),lampGlow);bulb.position.set(x+1.05,5.12,z);scene.add(bulb);
+ let bench=box(x-3,.48,z,2.2,.16,.65,mat(0x76553b));box(x-3,.85,z-.28,2.2,.7,.12,mat(0x76553b));
+}
+ // Painted pedestrian crossings at major intersections.
+for(let k of [-65,65])for(let i=-5;i<=5;i++){
+ box(k+i*1.8,.065,0,1.15,.025,7.5,white);
+ box(0,.065,k+i*1.8,7.5,.025,1.15,white);
+}
+ // Roadside parked vehicles add scale and life.
+function parkedCar(x,z,color,rot=0){
+ let g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=rot;scene.add(g);
+ let shell=new THREE.Mesh(new THREE.BoxGeometry(2, .72, 4),mat(color,.38,.25));shell.position.y=.72;g.add(shell);
+ let roof=new THREE.Mesh(new THREE.BoxGeometry(1.62,.78,2.05),glass);roof.position.set(0,1.42,-.12);g.add(roof);
+ for(let zz of [-1.35,1.35])for(let xx of [-1.02,1.02]){let wh=new THREE.Mesh(new THREE.CylinderGeometry(.34,.34,.18,14),dark);wh.rotation.z=Math.PI/2;wh.position.set(xx,.38,zz);g.add(wh)}
+ let front=new THREE.Mesh(new THREE.BoxGeometry(1.4,.18,.08),lampGlow);front.position.set(0,.78,2.02);g.add(front);
+}
+parkedCar(-25,18,0x9b3435,Math.PI/2);parkedCar(27,-18,0xc4c8c6,Math.PI/2);parkedCar(-90,18,0x273c59,Math.PI/2);parkedCar(92,-18,0xd0a84d,Math.PI/2);
 const car=new THREE.Group();scene.add(car);car.position.set(5,0,5);let body=new THREE.Mesh(new THREE.BoxGeometry(2.25,.7,4.5),mat(0xd8dedc,.45,.25));body.position.y=.75;car.add(body);let cabin=new THREE.Mesh(new THREE.BoxGeometry(1.8,.85,2.2),glass);cabin.position.set(0,1.48,-.1);car.add(cabin);
 for(let z of [-1.55,1.55])for(let x of [-1.12,1.12]){let w=new THREE.Mesh(new THREE.CylinderGeometry(.42,.42,.22,16),dark);w.rotation.z=Math.PI/2;w.position.set(x,.43,z);car.add(w)}
 let stripe=new THREE.Mesh(new THREE.BoxGeometry(2.27,.18,2.8),mat(0x172c42));stripe.position.set(0,.92,0);car.add(stripe);let bar=new THREE.Mesh(new THREE.BoxGeometry(1.25,.18,.38),dark);bar.position.y=2.02;car.add(bar);
