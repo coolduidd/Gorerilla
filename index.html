@@ -6,7 +6,6 @@
 <script type="module">
 let started=false;
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
-import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x9aaeb0);scene.fog=new THREE.Fog(0x9aaeb0,65,250);
 const camera=new THREE.PerspectiveCamera(75,innerWidth/innerHeight,.1,500),renderer=new THREE.WebGLRenderer({antialias:false});renderer.setPixelRatio(Math.min(devicePixelRatio,1.1));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=false;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;renderer.xr.enabled=true;document.querySelector('#game').appendChild(renderer.domElement);
 const vrButton=document.querySelector('#enter-vr');
