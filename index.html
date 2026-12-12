@@ -6,18 +6,26 @@
 <script type="module">
 let started=false;
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
-import { VRButton } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/webxr/VRButton.js';
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x9aaeb0);scene.fog=new THREE.Fog(0x9aaeb0,65,250);
-const camera=new THREE.PerspectiveCamera(75,innerWidth/innerHeight,.1,500),renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.25));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=false;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;renderer.xr.enabled=true;document.querySelector('#game').appendChild(renderer.domElement);const oldVRButton=document.querySelector('#enter-vr');
-const vrButton=VRButton.createButton(renderer,{optionalFeatures:['local-floor','bounded-floor','hand-tracking']});
-vrButton.id='enter-vr';
-vrButton.style.position='relative';vrButton.style.left='auto';vrButton.style.bottom='auto';vrButton.style.width='100%';vrButton.style.margin='12px 0 0';vrButton.style.padding='16px 26px';vrButton.style.background='#073447';vrButton.style.color='white';vrButton.style.border='3px solid #8defff';vrButton.style.borderRadius='14px';vrButton.style.font='bold 18px system-ui';vrButton.style.opacity='1';vrButton.style.transform='none';
-oldVRButton.replaceWith(vrButton);
+const camera=new THREE.PerspectiveCamera(75,innerWidth/innerHeight,.1,500),renderer=new THREE.WebGLRenderer({antialias:false});renderer.setPixelRatio(Math.min(devicePixelRatio,1.1));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=false;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;renderer.xr.enabled=true;document.querySelector('#game').appendChild(renderer.domElement);
+const vrButton=document.querySelector('#enter-vr');
 const vrStatus=document.createElement('p');vrStatus.id='vr-status';vrStatus.style.cssText='color:#9fefff;font-size:12px;font-weight:800;margin:10px 0 0;overflow-wrap:anywhere';vrButton.insertAdjacentElement('afterend',vrStatus);
 renderer.xr.setReferenceSpaceType('local-floor');
 renderer.xr.addEventListener('sessionstart',()=>{started=true;document.querySelector('#menu').style.display='none';});
 renderer.xr.addEventListener('sessionend',()=>{started=false;document.querySelector('#menu').style.display='block';});
-window.addEventListener('unhandledrejection',e=>{vrStatus.textContent='VR ERROR: '+(e.reason?.message||String(e.reason||'Unknown error'));});
+vrButton.addEventListener('click',async()=>{
+ vrStatus.textContent='Checking Quest VR support...';
+ try{
+  if(!window.isSecureContext){vrStatus.textContent='VR needs a secure HTTPS page. Open the GitHub Pages link.';return;}
+  if(!navigator.xr){vrStatus.textContent='This browser does not expose WebXR. Open the game in Meta Quest Browser, not a normal phone/desktop tab.';return;}
+  const supported=await navigator.xr.isSessionSupported('immersive-vr');
+  if(!supported){vrStatus.textContent='Immersive VR is not supported in this browser session. Try Meta Quest Browser.';return;}
+  vrStatus.textContent='Requesting VR...';
+  const session=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor','bounded-floor']});
+  await renderer.xr.setSession(session);
+ }catch(e){vrStatus.textContent='VR could not start: '+(e?.message||String(e));}
+});
 const rig=new THREE.Group();scene.add(rig);rig.add(camera);camera.position.set(0,1.7,0);const leftController=renderer.xr.getController(0),rightController=renderer.xr.getController(1);rig.add(leftController,rightController);
 scene.add(new THREE.HemisphereLight(0xdceeff,0x52604c,2.1));const sun=new THREE.DirectionalLight(0xfff1d9,2.6);sun.position.set(-40,70,35);sun.castShadow=false;scene.add(sun);
 const mat=(c,r=.85,m=0)=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m});
