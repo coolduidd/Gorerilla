@@ -48,7 +48,7 @@ body.phone header{padding:10px}body.phone .grid{grid-template-columns:repeat(aut
 <main>
   <div class="panel" id="remBox" style="margin:0 0 14px">
     <b>📱 PHONE REMOTE: control another device's soundboard</b>
-    <p class="note" style="margin:6px 0">On your Quest (or PC), open this page and tap <b>USE THIS AS SPEAKER</b>. Type the code it shows here. Then every button you tap on your phone plays on that device. (Codes from the Forsaken Gorillas menu work here too.)</p>
+    <p class="note" style="margin:6px 0">On your Quest (or PC), open this page and tap <b>USE THIS AS SPEAKER</b>. Type the code it shows here. Then every button you tap on your phone plays on that device.</p>
     <div class="row"><input id="remCode" inputmode="numeric" maxlength="4" placeholder="code"><button class="big" id="remBtn">Connect</button><span class="note" id="remSt">not connected</span></div>
   </div>
   <div class="panel" id="spkBox" style="margin:0 0 14px">
@@ -154,7 +154,7 @@ function remConnect(){const code=$('#remCode').value.trim();if(!/^\d{4}$/.test(c
   const go=(pre)=>{pre=typeof pre==='string'?pre:'sbspk-';const c=REM.peer.connect(pre+code,{reliable:true});REM.conn=c;const to=setTimeout(()=>{if(!c.open)remSt('Game not found. Is the game open with that code?');},8000);
     c.on('open',()=>{clearTimeout(to);});c.on('data',d=>{if(d&&d.t==='hi'){remSt('✅ connected to '+d.name+'! Tap any sound.');$('#remBtn').textContent='Disconnect';c.send({t:'vol',v:$('#vol').value/100});}});
     c.on('close',()=>{remSt('disconnected');$('#remBtn').textContent='Connect';REM.conn=null;});c.on('error',()=>remSt('connection error'));};
-  if(REM.peer&&REM.peer.open)go();else{REM.peer=new Peer();REM.peer.on('open',go);REM.peer.on('error',e=>{if(e.type==='peer-unavailable'&&!REM.tried){REM.tried=true;go('gorsb-');return;}if(e.type==='peer-unavailable')remSt('Game not found. Is the game open with that code?');else remSt('error: '+e.type);});}}
+  if(REM.peer&&REM.peer.open)go();else{REM.peer=new Peer();REM.peer.on('open',go);REM.peer.on('error',e=>{if(e.type==='peer-unavailable')remSt('Game not found. Is the game open with that code?');else remSt('error: '+e.type);});}}
 
 const A={mon:null,micCtx:null,micOn:false,micStream:null,sfxG:null,micG:null,monG:null,playing:new Set(),bufs:new Map()};
 function monCtx(){if(!A.mon){A.mon=new AudioContext({latencyHint:'interactive'});A.monG=A.mon.createGain();buildLoud();setVol();}if(A.mon.state==='suspended')A.mon.resume();return A.mon;}
