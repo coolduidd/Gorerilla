@@ -27,7 +27,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:syste
 <div id="mode"></div><div id="cross"></div><div id="hud"></div>
 <script>
 'use strict';
-const GV='v19 • Dec 20';
+const GV='v19.1 • Dec 20';
 const V3=THREE.Vector3,$=s=>document.querySelector(s);
 // ---------------- renderer / scene ----------------
 const R=new THREE.WebGLRenderer({antialias:true});R.setPixelRatio(Math.min(devicePixelRatio,2));R.setSize(innerWidth,innerHeight);
@@ -361,7 +361,7 @@ const plays=()=>readJ('grab_plays',{}),pubs=()=>readJ('grab_pub',[]);
 function addPlay(id){const p=plays();p[id]=(p[id]||0)+1;writeJ('grab_plays',p);}
 function defaultLevel(){const d=LB().box(-7,-1,-7,7,-1,7,'concrete').box(0,-1,0,0,-1,0,'start').out();d.cp=3;return d;}
 function applyLevel(d){clearWorld();if(!d)return;const cells=Array.isArray(d)?d:d.cells||[];cells.forEach(([x,y,z,t])=>{if(TYPES[t])W.cells.set(key(x,y,z),t);});
-  W.cpMax=Math.max(0,Math.min(100,d.cp==null?3:d.cp|0));W.cps=[];W.free=(d.free||[]).filter(o=>TYPES[o.t]).map(makeFree);
+  W.cpMax=Math.max(0,Math.min(100,d.cp==null?3:d.cp|0));W.cps=[];W.free=(d.free||[]).filter(o=>TYPES[o.t]&&!['ai','trigger','code','mob','weapon','music','anim'].includes(o.t)).map(makeFree);(d.free||[]).forEach(o=>{if(['code','mob','weapon','music','anim'].includes(o.t)){const k=key(Math.floor(o.p[0]),Math.floor(o.p[1]),Math.floor(o.p[2]));if(!W.cells.has(k))W.cells.set(k,o.t);}});
   (d.ai||[]).forEach(a=>{if(W.cells.get(a.k)==='ai')W.ai.set(a.k,{mode:a.mode==='avoid'?'avoid':'chase',sa:a.sa!==false,members:new Set(a.m||[])});});
   (d.music||[]).forEach(q=>{if(W.cells.get(q.k)==='music')W.music.set(q.k,{p:q.p|0,g:(q.g||[]).slice(0,16),bpm:q.bpm||120,ins:q.ins|0});});
   (d.weap||[]).forEach(w=>{if(W.cells.get(w.k)==='weapon')W.weap.set(w.k,{w:w.w|0,st:w.st|0,c:w.c|0,s:w.s==null?1:w.s|0,d:w.d==null?2:w.d|0,r:w.r==null?1:w.r|0,at:w.at|0,pt:w.pt|0});});
@@ -637,7 +637,8 @@ function edConnect(pk){if(!pk||!pk.del)return;const k=key(...pk.del),t=W.cells.g
   else if(t==='ai'){ED.selAI=ED.selAI===k?null:k;sfx(600,900,.08,'sine',.1);}
   else if(ED.selAI){const g=W.ai.get(ED.selAI);if(g.members.has(k))g.members.delete(k);else{for(const [,o] of W.ai)o.members.delete(k);g.members.add(k);}saveLevel();sfx(700,1000,.06,'square',.07);}
   else toast('Click an AI, TRIGGER, CODE or ANIMATE block first',2);updLinks();if(MENU.open)drawMenu();}
-function edAct(pk){if(ED.tool==='resize'){rsPress(pk);return;}if(ED.tool==='delete'){if(pk&&(pk.del||pk.fdel!=null))edDel(pk);return;}if(ED.tool==='connect')edConnect(pk);else if(ED.tool==='select')edSelect(pk);else if(pk&&isFreeMode()&&ED.type!=='prefab'&&ED.type!=='ai')placeFree(pk.fpos);else edPlace(pk&&pk.place);}
+const GRIDONLY=new Set(['ai','trigger','code','mob','weapon','music','anim','conveyor']);
+function edAct(pk){if(ED.tool==='resize'){rsPress(pk);return;}if(ED.tool==='delete'){if(pk&&(pk.del||pk.fdel!=null))edDel(pk);return;}if(ED.tool==='connect')edConnect(pk);else if(ED.tool==='select')edSelect(pk);else if(pk&&isFreeMode()&&ED.type!=='prefab'&&!GRIDONLY.has(ED.type))placeFree(pk.fpos);else edPlace(pk&&pk.place);}
 function placeFree(pos){if(!pos)return;if(complexity()+costOf(ED.type)>MAXC){toast('TOO COMPLEX! Max '+MAXC,2);return;}W.free.push(makeFree({p:[pos.x,pos.y,pos.z],r:ED.rot.slice(),t:ED.type}));if(ED.type==='trigger')toast('Triggers only link when on the grid (snap 1, no turn)',2.5);rebuild();saveLevel();sfx(560,760,.07,'square',.08);buzz('R',.4,30);}
 function undo(){if(!ED.undo.length){toast('Nothing to undo',1.2);return;}const prev=ED.undo.pop();ED.undoing=true;applyLevel(JSON.parse(prev));rebuild();updLinks();ED.last=null;saveLevel();ED.undoing=false;toast('UNDO',1);sfx(500,300,.08,'triangle',.1);if(MENU.open)drawMenu();drawWrist();}
 const RS={sel:null,drag:null,hg:new THREE.Group(),pv:new THREE.Mesh(new THREE.BoxGeometry(1,1,1),new THREE.MeshBasicMaterial({color:0x2f8fff,transparent:true,opacity:.35,depthWrite:false}))};scene.add(RS.hg);scene.add(RS.pv);RS.pv.visible=false;
