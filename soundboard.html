@@ -65,6 +65,11 @@ body.phone header{padding:10px}body.phone .grid{grid-template-columns:repeat(aut
   </div>
   <div class="grid" id="grid"></div>
   <h2>My sounds</h2>
+  <div class="panel" id="empty" style="text-align:center;margin:0 0 12px">
+    <div style="font-size:40px">🎵</div><b>Add your meme sounds</b>
+    <p class="note" style="max-width:560px;margin:8px auto">1. Open <a href="https://www.myinstants.com" target="_blank" rel="noopener">myinstants.com</a> in another tab and search a sound (vine boom, bruh, rizz…).<br>2. Click the sound's <b>Download MP3</b> button.<br>3. Drag the downloaded file onto this page, or click <b>+ add sounds</b>. They stay saved here.</p>
+    <a href="https://www.myinstants.com" target="_blank" rel="noopener"><button class="big">Open Myinstants</button></a>
+  </div>
   <div class="grid" id="mine"></div>
   <div class="drop" id="drop">Drop sound files here (mp3, wav, ogg…) or <button id="addBtn">+ add sounds</button><input type="file" id="file" accept="audio/*" multiple hidden><br><span class="note">They save in this browser so they're here next time.</span></div>
 
@@ -181,7 +186,7 @@ function addPad(where,name,emoji,c1,c2,getBuf,del){const el=document.createEleme
   el.onpointerdown=e=>{if(e.target.classList.contains('x'))return;P.play();};
   if(del){const x=document.createElement('button');x.className='x';x.textContent='✕';x.title='remove';x.onclick=()=>{if(confirm('Remove "'+name+'"?'))del();};el.appendChild(x);}
   where.appendChild(el);PADS.push(P);return P;}
-SOUNDS.forEach((s,i)=>{let p=null;const P=addPad($('#grid'),s[0],s[1],s[3],s[4],()=>p||(p=renderSynth(s)));P.rk=String(i);});
+if(false)SOUNDS.forEach((s,i)=>{let p=null;const P=addPad($('#grid'),s[0],s[1],s[3],s[4],()=>p||(p=renderSynth(s)));P.rk=String(i);});
 document.addEventListener('keydown',e=>{if(e.target.matches('input,select,textarea')||e.ctrlKey||e.metaKey||e.altKey)return;if(e.key==='Escape'){stopAll();return;}const P=PADS.find(p=>p.key===e.key.toLowerCase());if(P&&!e.repeat){e.preventDefault();P.play();}});
 $('#q').oninput=()=>{const q=$('#q').value.toLowerCase();PADS.forEach(p=>p.el.style.display=p.name.toLowerCase().includes(q)?'':'none');};
 // ---------- your own sounds (saved in this browser) ----------
@@ -190,12 +195,13 @@ async function dbAll(){try{const d=await db();return await new Promise(r=>{const
 async function dbPut(o){try{const d=await db();return await new Promise(r=>{const q=d.transaction('s','readwrite').objectStore('s').add(o);q.onsuccess=()=>r(q.result);q.onerror=()=>r(null);});}catch(_){return null;}}
 async function dbDel(id){try{const d=await db();d.transaction('s','readwrite').objectStore('s').delete(id);}catch(_){}}
 function mineEmoji(n){const E=[...'😂🤣💀🗿🔥😳🤡👀🐐💯🫡😭'];let h=0;for(const ch of n)h=(h*31+ch.charCodeAt(0))|0;return E[Math.abs(h)%E.length];}
-function addMine(rec){let p=null;let P;P=addPad($('#mine'),rec.name,mineEmoji(rec.name),0,0,()=>p||(p=rec.blob.arrayBuffer().then(b=>monCtx().decodeAudioData(b))),async()=>{await dbDel(rec.id);P.el.remove();PADS.splice(PADS.indexOf(P),1);});P.rk='c'+rec.id;P.rec=rec;}
+function emptyChk(){const e=$('#empty');if(e)e.style.display=$('#mine').children.length?'none':'';}
+function addMine(rec){setTimeout(emptyChk,0);let p=null;let P;P=addPad($('#mine'),rec.name,mineEmoji(rec.name),0,0,()=>p||(p=rec.blob.arrayBuffer().then(b=>monCtx().decodeAudioData(b))),async()=>{await dbDel(rec.id);P.el.remove();emptyChk();PADS.splice(PADS.indexOf(P),1);});P.rk='c'+rec.id;P.rec=rec;}
 async function addFiles(files){for(const f of files){if(!f.type.startsWith('audio')&&!/\.(mp3|wav|ogg|m4a|webm|flac|aac)$/i.test(f.name))continue;const rec={name:f.name.replace(/\.[^.]+$/,'').slice(0,30),blob:f};rec.id=await dbPut(rec);addMine(rec);toast('Added '+rec.name);}}
 $('#addBtn').onclick=()=>$('#file').click();$('#file').onchange=e=>addFiles(e.target.files);
 const dr=$('#drop');['dragenter','dragover'].forEach(t=>document.addEventListener(t,e=>{e.preventDefault();dr.classList.add('over');}));['dragleave','drop'].forEach(t=>document.addEventListener(t,e=>{e.preventDefault();if(t==='drop'||e.target===dr)dr.classList.remove('over');}));
 document.addEventListener('drop',e=>{if(e.dataTransfer&&e.dataTransfer.files.length)addFiles(e.dataTransfer.files);});
-dbAll().then(l=>l.forEach(addMine));
+dbAll().then(l=>{l.forEach(addMine);emptyChk();});
 // ---------- mic mode ----------
 let WL=null;async function wake(on){try{if(on&&navigator.wakeLock)WL=await navigator.wakeLock.request('screen');else if(WL){WL.release();WL=null;}}catch(_){}}
 function phone(on){document.body.classList.toggle('phone',on);$('#phoneBtn').classList.toggle('on2',on);try{localStorage.setItem('sb_phone',on?'1':'');}catch(_){}if(A.mon)buildLoud();wake(on);}
