@@ -27,7 +27,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:syste
 <div id="mode"></div><div id="cross"></div><div id="hud"></div>
 <script>
 'use strict';
-const GV='v8 • Dec 19';
+const GV='v9 • Dec 19';
 const V3=THREE.Vector3,$=s=>document.querySelector(s);
 // ---------------- renderer / scene ----------------
 const R=new THREE.WebGLRenderer({antialias:true});R.setPixelRatio(Math.min(devicePixelRatio,2));R.setSize(innerWidth,innerHeight);
@@ -105,7 +105,7 @@ function rebuild(){const by={};let mn=1e9;for(const [k,t] of W.cells){(by[t]=by[
     list.forEach((k,i)=>{const p=k.split(',');dummy.position.set(+p[0]+.5,+p[1]+.5,+p[2]+.5);dummy.updateMatrix();m.setMatrixAt(i,dummy.matrix);});m.count=list.length;m.visible=list.length>0;m.userData.keys=list;m.instanceMatrix.needsUpdate=true;}}
 function clearWorld(){W.cells.clear();W.ai.clear();W.dyn.forEach(D=>scene.remove(D.obj));W.dyn=[];while(W.deco.children.length)W.deco.remove(W.deco.children[0]);W.anim=[];W.portals=[];}
 function textPlane(lines,w,h,fg,bg,font){const c=document.createElement('canvas');c.width=1024;c.height=Math.round(1024*h/w);const g=c.getContext('2d');if(bg){g.fillStyle=bg;g.fillRect(0,0,c.width,c.height);}g.fillStyle=fg;g.textAlign='center';g.textBaseline='middle';g.font=font||'900 150px system-ui';
-  lines.forEach((l,i)=>g.fillText(l,512,c.height*(i+.5)/lines.length));const t=new THREE.CanvasTexture(c);t.encoding=THREE.sRGBEncoding;return new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:t,transparent:true,side:THREE.DoubleSide,fog:false}));}
+  lines.forEach((l,i)=>g.fillText(l,512,c.height*(i+.5)/lines.length));const t=new THREE.CanvasTexture(c);t.encoding=THREE.sRGBEncoding;const m=new THREE.MeshBasicMaterial({map:t,transparent:true,fog:false}),gp=new THREE.Group(),pg=new THREE.PlaneGeometry(w,h);gp.add(new THREE.Mesh(pg,m));const bk=new THREE.Mesh(pg,m);bk.rotation.y=Math.PI;gp.add(bk);return gp;}
 // ---------------- LOBBY ----------------
 const FONT={G:['.###','#...','#.##','#..#','.###'],R:['###.','#..#','###.','#.#.','#..#'],A:['.##.','#..#','####','#..#','#..#'],B:['###.','#..#','###.','#..#','###.']};
 function portalTex(c1,c2){const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');const gr=g.createRadialGradient(128,128,10,128,128,140);gr.addColorStop(0,c1);gr.addColorStop(.6,c2);gr.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=gr;g.fillRect(0,0,256,256);
@@ -129,7 +129,9 @@ function buildLobby(){clearWorld();
   const rim=new THREE.Mesh(new THREE.CylinderGeometry(15.6,15.6,1.2,10,1,true),grassMat);rim.position.set(.5,-1.4,.5);W.deco.add(rim);
   const tree=(x,z,s)=>{const tr=new THREE.Mesh(new THREE.CylinderGeometry(.18*s,.25*s,2*s,6),new THREE.MeshLambertMaterial({color:0x7a5236,flatShading:true}));tr.position.set(x,s,z);W.deco.add(tr);
     const lf=new THREE.Mesh(new THREE.IcosahedronGeometry(1.3*s,0),new THREE.MeshLambertMaterial({color:0x4fbf5f,flatShading:true}));lf.position.set(x,2.4*s,z);W.deco.add(lf);};
-  tree(9,9,1.2);tree(-9.3,-9.5,1);tree(9.5,-9.4,1.1);tree(-9.4,0,.9);
+  tree(9,9,1.2);tree(-9.3,-9.5,1);tree(9.5,-9.4,1.1);tree(-9.4,5.2,.9);
+  const mf=new THREE.Mesh(new THREE.BoxGeometry(.3,3.8,3.4),new THREE.MeshStandardMaterial({color:0x2a3358,roughness:.4}));mf.position.set(-9.75,1.9,1);W.deco.add(mf);
+  MIR.mesh.position.set(-9.58,1.9,1);MIR.mesh.rotation.set(0,Math.PI/2,0);W.deco.add(MIR.mesh);const ml=textPlane(['MIRROR'],1.4,.35,'#ffffff','rgba(20,26,50,.8)','900 150px system-ui');ml.position.set(-9.55,4,1);ml.rotation.y=Math.PI/2;W.deco.add(ml);
   const ped=new THREE.Mesh(new THREE.CylinderGeometry(.6,.7,.5,20),new THREE.MeshStandardMaterial({color:0x2a3358,roughness:.4}));ped.position.set(8,.25,-2);W.deco.add(ped);
   const disp=makeBot();disp.g.position.set(8,1.35,-2);disp.g.scale.setScalar(1.6);W.deco.add(disp.g);W.anim.push(t=>{disp.g.rotation.y=t*.6;disp.g.position.y=1.35+Math.sin(t*2)*.05;});
   const yl=textPlane(['YOUR BOT'],1.6,.4,'#ffffff','rgba(20,26,50,.8)','900 170px system-ui');yl.position.set(8,2.45,-2);W.deco.add(yl);W.anim.push(()=>{cam.getWorldPosition(tv);yl.lookAt(tv.x,2.45,tv.z);});
@@ -157,6 +159,23 @@ function makeBot(){const g=new THREE.Group(),white=new THREE.MeshStandardMateria
   return{g,head,body};}
 const ME=makeBot();scene.add(ME.g);ME.head.visible=false;ME.g.visible=false;
 function botTick(){if(!VR.on||!started||LOAD.on){ME.g.visible=false;return;}ME.g.visible=true;cam.getWorldPosition(tv);const d=new V3();cam.getWorldDirection(d);ME.g.position.set(tv.x,tv.y,tv.z);ME.g.rotation.y=Math.atan2(-d.x,-d.z);}
+// ---------------- mirror (real reflection) ----------------
+const MIR={rt:new THREE.WebGLRenderTarget(768,768),vcam:new THREE.PerspectiveCamera(),tm:new THREE.Matrix4(),mesh:null};
+MIR.mesh=new THREE.Mesh(new THREE.PlaneGeometry(3,3.4),new THREE.ShaderMaterial({uniforms:{tDiffuse:{value:MIR.rt.texture},textureMatrix:{value:MIR.tm}},
+  vertexShader:'uniform mat4 textureMatrix;varying vec4 vUv;void main(){vUv=textureMatrix*vec4(position,1.0);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
+  fragmentShader:'uniform sampler2D tDiffuse;varying vec4 vUv;void main(){vec4 c=texture2DProj(tDiffuse,vUv);gl_FragColor=linearToOutputTexel(vec4(c.rgb*0.92+vec3(0.02,0.03,0.05),1.0));}'}));
+const _mp=new V3(),_mc=new V3(),_mn=new V3(),_mv=new V3(),_ml=new V3(),_mt=new V3(),_mr=new THREE.Matrix4(),_pl=new THREE.Plane(),_cp=new THREE.Vector4(),_q=new THREE.Vector4();
+function renderMirror(){const m=MIR.mesh;if(!m.parent||W.mode!=='lobby')return;m.updateMatrixWorld();_mp.setFromMatrixPosition(m.matrixWorld);const C=R.xr.isPresenting?R.xr.getCamera(cam):cam;_mc.setFromMatrixPosition(C.matrixWorld);
+  if(_mc.distanceTo(_mp)>30)return;_mr.extractRotation(m.matrixWorld);_mn.set(0,0,1).applyMatrix4(_mr);_mv.subVectors(_mp,_mc);if(_mv.dot(_mn)>0)return;
+  _mv.reflect(_mn).negate().add(_mp);_mr.extractRotation(C.matrixWorld);_ml.set(0,0,-1).applyMatrix4(_mr).add(_mc);_mt.subVectors(_mp,_ml).reflect(_mn).negate().add(_mp);
+  const vc=MIR.vcam;vc.position.copy(_mv);vc.up.set(0,1,0).applyMatrix4(_mr).reflect(_mn);vc.lookAt(_mt);vc.far=cam.far;vc.updateMatrixWorld();
+  const src=R.xr.isPresenting&&C.cameras&&C.cameras[0]?C.cameras[0]:cam;vc.projectionMatrix.copy(src.projectionMatrix);
+  MIR.tm.set(.5,0,0,.5,0,.5,0,.5,0,0,.5,.5,0,0,0,1);MIR.tm.multiply(vc.projectionMatrix);MIR.tm.multiply(vc.matrixWorldInverse);MIR.tm.multiply(m.matrixWorld);
+  _pl.setFromNormalAndCoplanarPoint(_mn,_mp);_pl.applyMatrix4(vc.matrixWorldInverse);_cp.set(_pl.normal.x,_pl.normal.y,_pl.normal.z,_pl.constant);const pe=vc.projectionMatrix.elements;
+  _q.set((Math.sign(_cp.x)+pe[8])/pe[0],(Math.sign(_cp.y)+pe[9])/pe[5],-1,(1+pe[10])/pe[14]);_cp.multiplyScalar(2/_cp.dot(_q));pe[2]=_cp.x;pe[6]=_cp.y;pe[10]=_cp.z+1;pe[14]=_cp.w;
+  // show your whole bot in the mirror
+  const gv=ME.g.visible,hv=ME.head.visible;if(!VR.on){cam.getWorldPosition(tv);ME.g.position.copy(tv);ME.g.rotation.y=yaw;}ME.g.visible=true;ME.head.visible=true;ME.head.rotation.x=VR.on?0:-pitch*.5;
+  m.visible=false;const xr=R.xr.enabled,cur=R.getRenderTarget();R.xr.enabled=false;R.setRenderTarget(MIR.rt);R.clear();R.render(scene,vc);R.xr.enabled=xr;R.setRenderTarget(cur);m.visible=true;ME.g.visible=gv;ME.head.visible=hv;}
 // ---------------- HUB (level select lobby) ----------------
 function buildHub(){clearWorld();
   for(let x=-8;x<=8;x++)for(let z=-6;z<=8;z++)W.cells.set(key(x,-1,z),(x+z)&1?'hubA':'hubB');
@@ -264,7 +283,7 @@ function setMode(m){if(typeof SEL!=='undefined'){SEL.set.clear();}if(typeof TUT!
 function laserVis(){if(CT.R)CT.R.laser.visible=W.mode==='edit'||W.mode==='hub'||MENU.open;}
 function goLobby(){if(MENU.open)toggleMenu();buildLobby();setMode('lobby');teleport(.5,0,6);vel.set(0,0,0);setYaw(0);portalCd=1.5;}
 function goHub(){if(MENU.open)toggleMenu();buildHub();setMode('hub');teleport(.5,0,-.5);vel.set(0,0,0);setYaw(0);}
-function goEdit(keepPos){applyLevel(myLevel());rebuild();setMode('edit');if(!keepPos){const e=readJ('grab_editpos7',null);e?teleport(e[0],e[1],e[2]):teleport(.5,1.5,3.5);}vel.set(0,0,0);if(MENU.open)drawMenu();}
+function goEdit(keepPos){applyLevel(myLevel());rebuild();setMode('edit');if(!keepPos){const st=findStart();st?teleport(st[0],st[1],st[2]):teleport(.5,1.5,3.5);}vel.set(0,0,0);if(MENU.open)drawMenu();}
 function safeSpawn(x,y,z){const col=(cx,cz)=>{for(let yy=Math.floor(y);yy>=Math.floor(y)-40;yy--){const t=getC(cx,yy,cz);if(solid(t)&&t!=='ai'&&!solid(getC(cx,yy+1,cz))&&!solid(getC(cx,yy+2,cz)))return yy+1;}return null;};
   for(let r=0;r<=8;r++)for(let dx=-r;dx<=r;dx++)for(let dz=-r;dz<=r;dz++){if(Math.max(Math.abs(dx),Math.abs(dz))!==r)continue;const cx=Math.floor(x)+dx,cz=Math.floor(z)+dz,yy=col(cx,cz);if(yy!==null)return r?[cx+.5,yy,cz+.5]:[x,yy,z];}return[x,y,z];}
 function findStart(){for(const [k,t] of W.cells)if(t==='start'){const p=k.split(',').map(Number);return[p[0]+.5,p[1]+1,p[2]+.5];}return null;}
@@ -335,7 +354,7 @@ function menuButtons(){const L=[];
     if(SEL.set.size)L.push(B(580,540,200,64,'SAVE PREFAB','#1fbf8a',()=>savePrefab()));
     if(ED.selAI&&W.ai.has(ED.selAI)){const g=W.ai.get(ED.selAI);L.push(B(790,540,190,64,g.mode==='chase'?'AI: CHASE':'AI: AVOID',g.mode==='chase'?'#e0414f':'#2aa0a0',()=>{g.mode=g.mode==='chase'?'avoid':'chase';saveLevel();}));}
     L.push(B(40,620,180,64,ED.clearArm>performance.now()?'AGAIN!':'CLEAR','#e0414f',()=>{if(ED.clearArm>performance.now()){W.cells.clear();W.ai.clear();rebuild();saveLevel();updLinks();ED.clearArm=0;}else ED.clearArm=performance.now()+3000;}));
-    L.push(B(230,620,180,64,'RESET','#8a6ad8',()=>{try{localStorage.removeItem('grab_lvl7');localStorage.removeItem('grab_spawn7');}catch(_){}goEdit(true);}));
+    L.push(B(230,620,180,64,ED.newArm>performance.now()?'SURE?':'NEW LEVEL','#8a6ad8',()=>{if(ED.newArm>performance.now()){try{localStorage.removeItem('grab_lvl7');localStorage.removeItem('grab_spawn7');}catch(_){}ED.newArm=0;goEdit(false);toast('NEW LEVEL',2);}else ED.newArm=performance.now()+3000;}));
     L.push(B(420,620,180,64,'PUBLISH','#2fb3cf',()=>publish()));L.push(B(610,620,180,64,'LOBBY','#4a78c8',()=>goLobby()));L.push(B(800,620,184,64,'CLOSE','#55606e',()=>toggleMenu()));}
   else if(W.mode==='play'){if(W.level&&W.level.src==='mine')L.push(B(704,24,296,84,'✎ EDIT MODE','#f0952a',()=>goEdit(true)));
     L.push(B(162,140,340,90,'RESPAWN','#2fcf6a',()=>{respawn();toggleMenu();}));L.push(B(522,140,340,90,'RESTART','#e08a1e',()=>{W.cps=[];W.deco.children.slice().forEach(o=>{if(o.type==='Group')W.deco.remove(o);});W.anim=[];respawn();W.t0=clock.elapsedTime;W.done=false;toggleMenu();}));L.push(B(162,268,700,90,'LEVELS','#3aa0ff',()=>goHub()));L.push(B(162,376,700,90,'LOBBY','#4a78c8',()=>goLobby()));L.push(B(362,550,300,64,'CLOSE','#55606e',()=>toggleMenu()));}
@@ -481,6 +500,7 @@ function frame(){const dt=Math.min(.05,clock.getDelta()),t=clock.elapsedTime;rea
     tutTick(dt);botTick();
     if(TOAST.t>0){TOAST.t-=dt;TOAST.mesh.material.opacity=Math.min(1,TOAST.t*2);if(TOAST.t<=0)TOAST.mesh.visible=false;}}
   cam.getWorldPosition(tv);sky.position.copy(tv);
+  if(started)renderMirror();
   R.render(scene,cam);}
 R.setAnimationLoop(frame);
 // ---------------- loading screen (when you enter) ----------------
