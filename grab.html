@@ -20,7 +20,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:syste
   <p>build • climb • bounce • slide</p>
   <button id="vrBtn">Enter VR</button>
   <button id="flatBtn">Play on screen</button>
-  <small id="note">VR: hold GRIP on any block (even the floor) and pull to move • push down with both hands and let go to jump • Y+B respawn • X menu<br>Screen: WASD + mouse • Space jump • X menu • P play/edit</small>
+  <small id="note">VR: hold GRIP anywhere (even in the air) and pull to walk with your arms • grab blocks to climb • push down with both hands and let go to jump • Y+B respawn • X menu<br>Screen: WASD + mouse • Space jump • X menu • P play/edit</small>
 </div>
 <div id="mode"></div><div id="cross"></div><div id="hud"></div>
 <script>
@@ -312,16 +312,19 @@ function moveAxis(ax,d,h){if(!d)return null;P[ax]+=d;const H=hits(h);if(!H.lengt
   const i=ax==='x'?0:2;let best=H[0];if(d>0){H.forEach(c=>{if(c[i]<best[i])best=c;});P[ax]=best[i]-RAD-e;}else{H.forEach(c=>{if(c[i]>best[i])best=c;});P[ax]=best[i]+1+RAD+e;}return best;}
 function cellAt(x,y,z){const t=getC(Math.floor(x),Math.floor(y),Math.floor(z));if(t)return{t,d:null};for(const D of W.dyn){const k=Math.floor(x-D.pos.x)+','+Math.floor(y-D.pos.y)+','+Math.floor(z-D.pos.z);const t2=D.map.get(k);if(t2)return{t:t2,d:D};}return null;}
 function grabbable(p){const o=[[0,0,0],[.08,0,0],[-.08,0,0],[0,.08,0],[0,-.08,0],[0,0,.08],[0,0,-.08]];for(const d of o){const c=cellAt(p.x+d[0],p.y+d[1],p.z+d[2]);if(c&&c.t!=='ice')return c;}return null;}
-const wish=new V3(),lastP=new V3();let jumpQ=0,holdV=new V3(),wasHeld=0;
+const wish=new V3(),lastP=new V3(),P0=new V3();let jumpQ=0,holdV=new V3(),wasHeld=0,wasAirOnly=false;
 function physics(dt){const h=bodyH();
   if(fly){P.addScaledVector(wish,7*dt);P.y+=FLYY*7*dt;vel.set(0,0,0);onGround=false;return;}
   // GRAB movement: hold grip on any block and pull yourself
-  let held=0;const pull=new V3();if(VR.on)for(const k of ['L','R']){const H=HANDS[k];if(!H)continue;H.grip.getWorldPosition(H.wp);const g=btn(k,1);
-    if(g&&!H.held&&!MENU.open&&!H.lock){const c=grabbable(H.wp);if(c){H.held=true;H.dyn=c.d;H.anchor.copy(H.wp);buzz(k,.6,40);sfx(300,380,.05,'sine',.08);}else H.lock=true;}
-    if(!g){H.held=false;H.lock=false;}
-    if(H.held){held++;pull.add(tv.copy(H.anchor).sub(H.wp));}}
-  if(held){pull.multiplyScalar(1/held);holdV.lerp(tv.copy(pull).multiplyScalar(1/dt),.5);vel.copy(holdV);if(vel.length()>15)vel.setLength(15);onGround=false;}
-  else{if(wasHeld){vel.copy(holdV).multiplyScalar(1.25);if(vel.length()>16)vel.setLength(16);holdV.set(0,0,0);}
+  let held=0,airH=0;const pull=new V3(),airPull=new V3();if(VR.on)for(const k of ['L','R']){const H=HANDS[k];if(!H)continue;H.grip.getWorldPosition(H.wp);H.wp.add(P).sub(P0);const g=btn(k,1);
+    if(g&&!H.held&&!MENU.open){const c=grabbable(H.wp);H.held=true;H.air=!c;H.dyn=c?c.d:null;H.anchor.copy(H.wp);buzz(k,c?.6:.25,c?40:20);if(c)sfx(300,380,.05,'sine',.08);}
+    if(!g)H.held=false;
+    if(H.held){tv.copy(H.anchor).sub(H.wp);if(H.air){tv.y=0;airPull.add(tv);airH++;}else{pull.add(tv);held++;}}}
+  // grabbing the air = arm-walking: drag yourself along (sideways only, gravity still on)
+  if(airH&&!held){airPull.multiplyScalar(1/airH);const v=tv.copy(airPull).multiplyScalar(1/dt);holdV.x+=(v.x-holdV.x)*.5;holdV.z+=(v.z-holdV.z)*.5;vel.x=holdV.x;vel.z=holdV.z;const hs=Math.hypot(vel.x,vel.z);if(hs>9){vel.x*=9/hs;vel.z*=9/hs;}}
+  if(held){if(airH){pull.add(airPull);pull.multiplyScalar(1/(held+airH));}else pull.multiplyScalar(1/held);holdV.lerp(tv.copy(pull).multiplyScalar(1/dt),.5);vel.copy(holdV);if(vel.length()>15)vel.setLength(15);onGround=false;}
+  else if(airH){vel.y-=G*dt;}
+  else{if(wasHeld){const vy=vel.y;vel.copy(holdV).multiplyScalar(1.25);if(wasAirOnly)vel.y=vy;if(vel.length()>16)vel.setLength(16);holdV.set(0,0,0);}
     const ice=onGround&&groundT==='ice';
     if(ice){vel.x+=wish.x*5*dt;vel.z+=wish.z*5*dt;const f=Math.max(0,1-.25*dt);vel.x*=f;vel.z*=f;}
     else if(onGround){const k=Math.min(1,14*dt);vel.x+=(wish.x*SPEED-vel.x)*k;vel.z+=(wish.z*SPEED-vel.z)*k;}
@@ -329,7 +332,7 @@ function physics(dt){const h=bodyH();
       if(Math.abs(vel.x)<Math.abs(tx)||Math.sign(vel.x)!==Math.sign(tx))vel.x+=(tx-vel.x)*k;if(Math.abs(vel.z)<Math.abs(tz)||Math.sign(vel.z)!==Math.sign(tz))vel.z+=(tz-vel.z)*k;}
     vel.y-=G*dt;
     if(jumpQ>0&&onGround&&groundT!=='ice'){vel.y=JUMP;onGround=false;jumpQ=0;sfx(330,520,.1,'sine',.1);}}
-  wasHeld=held;jumpQ=Math.max(0,jumpQ-dt);
+  wasHeld=held+airH;wasAirOnly=airH&&!held;jumpQ=Math.max(0,jumpQ-dt);
   const wasGround=onGround;onGround=false;
   if(moveAxis('x',vel.x*dt,h))vel.x=0;if(moveAxis('z',vel.z*dt,h))vel.z=0;
   const vy=vel.y,hy=moveAxis('y',vel.y*dt,h);
@@ -352,7 +355,7 @@ let started=false,FLYY=0;const clock=new THREE.Clock();
 function frame(){const dt=Math.min(.05,clock.getDelta()),t=clock.elapsedTime;readGP();
   if(started){
     if(VR.on){cam.getWorldPosition(tv);P.set(tv.x,rig.position.y,tv.z);if(hits(bodyH()).length&&W.mode!=='edit'){rig.position.x-=P.x-lastP.x;rig.position.z-=P.z-lastP.z;P.x=lastP.x;P.z=lastP.z;}}else P.copy(rig.position);
-    const P0=P.clone();
+    P0.copy(P);
     wish.set(0,0,0);let mx=0,mz=0;FLYY=0;
     if(VR.on){if(W.mode==='edit'){mx=axis('L',0);mz=-axis('L',1);const d=new V3();cam.getWorldDirection(d);d.y=0;d.normalize();const r=new V3(-d.z,0,d.x);wish.addScaledVector(d,mz).addScaledVector(r,mx);FLYY=-axis('R',1);
         if(edge('A',btn('R',4)))setType(PALETTE[(PALETTE.indexOf(ED.type)+1)%PALETTE.length]);}
@@ -378,9 +381,9 @@ function frame(){const dt=Math.min(.05,clock.getDelta()),t=clock.elapsedTime;rea
 R.setAnimationLoop(frame);
 // ---------------- start ----------------
 function begin(vr){$('#start').style.display='none';started=true;VR.on=vr;$('#cross').style.display=vr?'none':'block';$('#mode').style.display=vr?'none':'block';if(!vr){cam.position.set(0,1.6,0);R.domElement.requestPointerLock&&R.domElement.requestPointerLock();}goLobby();hud();sfx(400,800,.2,'triangle',.1);
-  if(vr)setTimeout(()=>toast('Hold GRIP on the floor and pull to move!',4),800);}
+  if(vr)setTimeout(()=>toast('Hold GRIP anywhere and pull to move!',4),800);}
 $('#flatBtn').onclick=()=>begin(false);
 $('#vrBtn').onclick=async()=>{try{const s=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor','bounded-floor']});await R.xr.setSession(s);begin(true);s.addEventListener('end',()=>{VR.on=false;location.reload();});}catch(e){$('#note').textContent='Could not start VR: '+(e.message||e)+'. Try Play on screen.';}};
 if(!navigator.xr)$('#vrBtn').style.display='none';else navigator.xr.isSessionSupported('immersive-vr').then(ok=>{if(!ok)$('#vrBtn').style.display='none';}).catch(()=>{});
-window.__g={W,P,vel,goEdit,goPlay,goLobby,goHub,setType,edPlace,edConnect,editPick,setYaw,TYPES,keys,toggleMenu,MENU,BOARD,LEVELS,playEntry,panelClick,publish,cam,rig,ED,get onGround(){return onGround},get groundT(){return groundT},setPitch:v=>{pitch=v;cam.rotation.x=v;}};
+window.__g={VR,HANDS,GP,W,P,vel,goEdit,goPlay,goLobby,goHub,setType,edPlace,edConnect,editPick,setYaw,TYPES,keys,toggleMenu,MENU,BOARD,LEVELS,playEntry,panelClick,publish,cam,rig,ED,get onGround(){return onGround},get groundT(){return groundT},setPitch:v=>{pitch=v;cam.rotation.x=v;}};
 </script></body></html>
