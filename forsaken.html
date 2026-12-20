@@ -4393,6 +4393,70 @@ function mainButtons(){return[bt(60,176,437,64,'🎨  COLOR',()=>openColor()),bt
   bt(60,404,437,64,'🔥  BACK TO CAMP',()=>{toggleMenu();FG.local=false;LANK.hunt=false;if(!fgOn()){setRole('survivor');switchMap(6);}else flash('You are in a match! Finish it first.');}),bt(527,404,437,64,'⌨  ENTER CODE',()=>{menu.mode='code';menu.code='';menu.msg='';menu.joinMode=false;menu.hexMode=false;}),
   bt(362,590,300,56,'CLOSE',()=>toggleMenu(),null,1)];}
 menu.mainB=null;
+// ================= PHONE SOUNDBOARD REMOTE: your phone plays meme sounds INTO your game voice chat =================
+(function(){const SR=44100;
+// ---------- synth helpers (all sounds made from scratch here) ----------
+function SB_env(g,p){g.gain.setValueAtTime(p[0][1],p[0][0]);for(let i=1;i<p.length;i++)g.gain.linearRampToValueAtTime(p[i][1],p[i][0]);}
+function SB_O(c,d,type,f,t0,t1,p){const o=c.createOscillator();o.type=type;if(typeof f==='number')o.frequency.value=f;else f(o.frequency,o);const g=c.createGain();SB_env(g,p);o.connect(g).connect(d);o.start(t0);o.stop(t1);return o;}
+let SB_NB=null;function SB_NZ(c){const b=c.createBuffer(1,SR*2,SR),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;return b;}
+function SB_Nz(c,d,t0,t1,p,ft,ff,q,auto){const s=c.createBufferSource();s.buffer=SB_NZ(c);s.loop=true;const g=c.createGain();SB_env(g,p);let n=s;if(ft){const f=c.createBiquadFilter();f.type=ft;f.frequency.value=ff;f.Q.value=q||1;if(auto)auto(f.frequency);s.connect(f);n=f;}n.connect(g).connect(d);s.start(t0);s.stop(t1);}
+function SB_dist(c,d,a){const w=c.createWaveShaper(),k=new Float32Array(2048);for(let i=0;i<2048;i++)k[i]=Math.tanh((i/1024-1)*a);w.curve=k;w.connect(d);return w;}
+function SB_verb(c,d,len,dec,wet){const v=c.createConvolver(),b=c.createBuffer(2,SR*len|0,SR);for(let ch=0;ch<2;ch++){const x=b.getChannelData(ch);for(let i=0;i<x.length;i++)x[i]=(Math.random()*2-1)*Math.pow(1-i/x.length,dec);}v.buffer=b;const g=c.createGain();g.gain.value=wet;v.connect(g).connect(d);return v;}
+function SB_lp(c,d,f,q){const x=c.createBiquadFilter();x.type='lowpass';x.frequency.value=f;x.Q.value=q||.7;x.connect(d);return x;}
+function SB_both(a,b){const g=a.context.createGain();g.connect(a);g.connect(b);return g;}
+const SB_ramp=(a,b,t0,t1,exp)=>(fr)=>{fr.setValueAtTime(a,t0);exp?fr.exponentialRampToValueAtTime(b,t1):fr.linearRampToValueAtTime(b,t1);};
+function SB_vib(c,o,rate,depth,t0){const l=c.createOscillator(),g=c.createGain();l.frequency.value=rate;g.gain.value=depth;l.connect(g).connect(o.frequency);l.start(t0);}
+function SB_snare(c,d,t,v){SB_Nz(c,d,t,t+.2,[[t,v],[t+.15,0]],'highpass',1200);SB_O(c,d,'triangle',SB_ramp(220,160,t,t+.06),t,t+.12,[[t,v*.6],[t+.1,0]]);}
+// ---------- the sounds ----------
+const SB_SOUNDS=[
+['BOOM','💥',2.4,'#ff3d5a','#7a0c22',(c,o)=>{const d=SB_both(SB_dist(c,o,3),SB_verb(c,o,2,3,.5));SB_O(c,d,'sine',SB_ramp(120,38,0,1,true),0,2,[[0,0],[.01,1],[.4,.8],[1.8,0]]);SB_O(c,d,'sine',SB_ramp(62,30,0,1,true),0,2,[[0,0],[.01,.8],[1.6,0]]);SB_Nz(c,d,0,.08,[[0,.5],[.06,0]],'lowpass',1800);}],
+['AIRHORN','📯',1.5,'#ff9f1c','#8a3d00',(c,o)=>{const d=SB_lp(c,SB_dist(c,o,2),3200);[[0,.14],[.2,.34],[.42,1.35]].forEach(([a,b])=>[466,587,698,700].forEach(f=>SB_O(c,d,'sawtooth',f,a,b,[[a,0],[a+.02,.18],[b-.05,.16],[b,0]])));}],
+['SAD TROMBONE','🎺',3.2,'#5c7cfa','#1c2a7a',(c,o)=>{const d=SB_lp(c,o,1100,4);[392,370,349].forEach((f,i)=>SB_O(c,d,'sawtooth',f,i*.5,i*.5+.45,[[i*.5,0],[i*.5+.04,.35],[i*.5+.4,.25],[i*.5+.45,0]]));const z=SB_O(c,d,'sawtooth',SB_ramp(330,315,1.5,3),1.5,3.1,[[1.5,0],[1.55,.35],[2.6,.3],[3.1,0]]);SB_vib(c,z,6,9,1.8);}],
+['BONK','🔨',.6,'#c08552','#4e2a10',(c,o)=>{SB_O(c,o,'sine',SB_ramp(560,170,0,.12,true),0,.5,[[0,0],[.003,1],[.35,0]]);SB_O(c,o,'triangle',260,0,.3,[[0,.5],[.2,0]]);SB_Nz(c,o,0,.03,[[0,.6],[.025,0]],'bandpass',1600,2);}],
+['RECORD SCRATCH','💿',.9,'#2ec4b6','#0b4a45',(c,o)=>{SB_Nz(c,o,0,.8,[[0,0],[.02,.9],[.3,.7],[.36,0],[.4,0],[.42,.8],[.75,0]],'bandpass',600,3,f=>{f.setValueAtTime(400,0);f.exponentialRampToValueAtTime(3500,.3);f.setValueAtTime(3000,.4);f.exponentialRampToValueAtTime(300,.75);});}],
+['ERROR','⛔',.6,'#e63946','#5a0b12',(c,o)=>{const d=SB_lp(c,o,2500);SB_O(c,d,'square',880,0,.14,[[0,.25],[.13,.2],[.14,0]]);SB_O(c,d,'square',622,.16,.5,[[.16,.25],[.45,.2],[.5,0]]);}],
+['FART','💨',1.1,'#8d6e3f','#3a2a10',(c,o)=>{const d=SB_lp(c,SB_dist(c,o,2.5),700,2);const z=SB_O(c,d,'sawtooth',SB_ramp(120,60,0,1),0,1,[[0,0],[.03,.7],[.6,.6],[1,0]]);SB_vib(c,z,24,35,0);SB_Nz(c,d,0,1,[[0,0],[.05,.25],[.9,0]],'lowpass',350);}],
+['SUS WHISTLE','😏',1.2,'#f15bb5','#6a0f4a',(c,o)=>{const d=SB_verb(c,o,.8,3,.3);const g=SB_both(o,d);SB_O(c,g,'sine',SB_ramp(900,2600,0,.22),0,.3,[[0,0],[.03,.35],[.25,.3],[.3,0]]);SB_O(c,g,'sine',f=>{f.setValueAtTime(1300,.42);f.linearRampToValueAtTime(2900,.62);f.linearRampToValueAtTime(800,1.05);},.42,1.1,[[.42,0],[.46,.35],[1,.3],[1.1,0]]);}],
+['BA DUM TSS','🥁',1.8,'#ffd166','#7a5a00',(c,o)=>{SB_snare(c,o,0,.6);SB_O(c,o,'sine',SB_ramp(160,90,.2,.4),.2,.6,[[.2,.9],[.5,0]]);SB_O(c,o,'sine',SB_ramp(110,60,.45,.6),.45,.8,[[.45,1],[.75,0]]);SB_Nz(c,o,.45,1.8,[[.45,.5],[1.7,0]],'highpass',6500);}],
+['CRICKETS','🦗',2.6,'#70e000','#1e4a00',(c,o)=>{for(let k=0;k<6;k++){const t=k*.42;for(let j=0;j<3;j++){const a=t+j*.05;SB_O(c,o,'sine',4500,a,a+.04,[[a,0],[a+.008,.18],[a+.03,0]]);}}}],
+['DRUM ROLL','🪘',3,'#9b5de5','#3a1470',(c,o)=>{for(let t=0;t<2.2;t+=.045)SB_snare(c,o,t,.12+t*.2);SB_Nz(c,o,2.25,3,[[2.25,.7],[2.95,0]],'highpass',5000);SB_O(c,o,'sine',SB_ramp(90,50,2.25,2.6),2.25,2.8,[[2.25,1],[2.7,0]]);}],
+['PEW PEW','🔫',.7,'#00f5d4','#00564a',(c,o)=>{[0,.3].forEach(a=>SB_O(c,o,'square',SB_ramp(1800,180,a,a+.22,true),a,a+.25,[[a,.25],[a+.22,0]]));}],
+['CORRECT','✅',1.4,'#38b000','#104a00',(c,o)=>{[[0,988],[.13,1319]].forEach(([a,f])=>{SB_O(c,o,'sine',f,a,a+1.2,[[a,0],[a+.005,.4],[a+1.1,0]]);SB_O(c,o,'sine',f*2,a,a+.6,[[a,.1],[a+.5,0]]);});}],
+['WRONG BUZZER','❌',1,'#d00000','#4a0000',(c,o)=>{const d=SB_lp(c,SB_dist(c,o,2),1500);[110,117].forEach(f=>SB_O(c,d,'sawtooth',f,0,.9,[[0,.4],[.8,.4],[.9,0]]));}],
+['SUSPENSE','😰',3,'#4361ee','#101a5a',(c,o)=>{SB_Nz(c,o,0,2.6,[[0,0],[2.5,.5],[2.6,0]],'bandpass',300,2,f=>f.exponentialRampToValueAtTime(7000,2.5));const z=SB_O(c,SB_lp(c,o,2000),'sawtooth',SB_ramp(110,440,0,2.5,true),0,2.6,[[0,0],[2.5,.25],[2.6,0]]);SB_O(c,o,'sine',SB_ramp(80,40,2.6,3),2.6,3,[[2.6,.9],[3,0]]);}],
+['BONG','🔔',2.5,'#ffb703','#7a4a00',(c,o)=>{[[1,.6],[2.76,.3],[5.4,.15],[8.9,.07]].forEach(([m,v])=>SB_O(c,o,'sine',196*m,0,2.4,[[0,0],[.005,v],[2.3,0]]));}],
+['BOING','🌀',1,'#06d6a0','#00513a',(c,o)=>{const z=SB_O(c,o,'sine',SB_ramp(180,420,0,.8),0,.9,[[0,0],[.01,.5],[.85,0]]);const l=c.createOscillator(),g=c.createGain();l.frequency.value=16;g.gain.setValueAtTime(120,0);g.gain.exponentialRampToValueAtTime(5,.8);l.connect(g).connect(z.frequency);l.start(0);l.stop(.9);}],
+['FALLING','📉',1.3,'#90e0ef','#1a4a5a',(c,o)=>{const z=SB_O(c,o,'sine',SB_ramp(2200,250,0,1.2,true),0,1.25,[[0,0],[.03,.35],[1.1,.3],[1.25,0]]);SB_vib(c,z,7,25,0);}],
+['SPOOKY','👻',2.8,'#7b2cbf','#2a0a4a',(c,o)=>{const d=SB_both(o,SB_verb(c,o,2.5,2,.6));const z=SB_O(c,d,'sine',f=>{f.setValueAtTime(380,0);f.linearRampToValueAtTime(720,.9);f.linearRampToValueAtTime(330,2.2);},0,2.7,[[0,0],[.3,.3],[2.1,.25],[2.6,0]]);SB_vib(c,z,5.5,14,0);}],
+['BASS DROP','🔊',2.6,'#3a0ca3','#0e0330',(c,o)=>{SB_Nz(c,o,0,.6,[[0,0],[.55,.4],[.6,0]],'bandpass',500,1,f=>f.exponentialRampToValueAtTime(8000,.6));const d=SB_dist(c,o,4);SB_O(c,d,'sine',SB_ramp(400,42,.6,1,true),.6,2.6,[[.6,0],[.62,.9],[2.2,.7],[2.6,0]]);}],
+['APPLAUSE','👏',2.8,'#f4a261','#6a3a10',(c,o)=>{for(let i=0;i<220;i++){const t=Math.random()*2.4,v=.25*Math.min(1,(2.6-t)/1.2)*Math.min(1,t/.3+.2);SB_Nz(c,o,t,t+.03,[[t,v],[t+.025,0]],'bandpass',1200+Math.random()*2000,1.2);}}],
+['HEARTBEAT','❤️',2.4,'#ef233c','#4a0010',(c,o)=>{for(let k=0;k<3;k++){const t=k*.8;[0,.2].forEach((a,j)=>SB_O(c,o,'sine',SB_ramp(70,45,t+a,t+a+.15),t+a,t+a+.25,[[t+a,0],[t+a+.01,j?.6:1],[t+a+.22,0]]));}}],
+['DUN DUN DUNNN','😱',3,'#b5179e','#40053a',(c,o)=>{const d=SB_lp(c,SB_dist(c,o,1.5),1400);[[0,.25,[196,247,294]],[.35,.6,[196,247,294]],[.75,2.9,[156,196,233]]].forEach(([a,b,ch])=>ch.forEach(f=>{SB_O(c,d,'sawtooth',f,a,b,[[a,0],[a+.02,.15],[Math.max(a+.03,b-.3),.12],[b,0]]);SB_O(c,d,'sawtooth',f/2,a,b,[[a,0],[a+.02,.1],[b,0]]);}));}],
+['HITMARKER','🎯',.4,'#adb5bd','#343a40',(c,o)=>{SB_Nz(c,o,0,.05,[[0,.8],[.04,0]],'highpass',3000);SB_O(c,o,'square',2400,0,.06,[[0,.15],[.05,0]]);}],
+['LEVEL UP','⭐',1.2,'#ffea00','#6a5a00',(c,o)=>{[523,659,784,1047].forEach((f,i)=>{const a=i*.09;SB_O(c,o,'square',f,a,a+(i===3?.9:.09),[[a,.15],[a+(i===3?.85:.08),0]]);});}],
+];
+
+async function SB_render(s){const c=new OfflineAudioContext(2,Math.ceil(SR*s[2]),SR);const o=c.createGain();o.gain.value=.9;o.connect(c.destination);s[5](c,o);const b=await c.startRendering();let m=0;for(let ch=0;ch<2;ch++){const d=b.getChannelData(ch);for(let i=0;i<d.length;i++)m=Math.max(m,Math.abs(d[i]));}const k=m>0?.85/m:1;for(let ch=0;ch<2;ch++){const d=b.getChannelData(ch);for(let i=0;i<d.length;i++)d[i]*=k;}return b;}
+const SBR={peer:null,code:'',bufs:{},custom:{},mix:null,micG:null,sfxG:null,monG:null,src:[],conns:0};window.SBR=SBR;SBR.render=(i)=>SB_render(SB_SOUNDS[i]);SBR.n=()=>SB_SOUNDS.length;
+try{SBR.code=localStorage.getItem('gor_sbcode')||'';}catch(_){}if(!/^\d{4}$/.test(SBR.code)){SBR.code=String(1000+Math.floor(Math.random()*9000));try{localStorage.setItem('gor_sbcode',SBR.code);}catch(_){}}
+function ac(){return THREE.AudioContext.getContext();}
+function mixer(){if(SBR.mix)return;const c=ac();SBR.mix=c.createMediaStreamDestination();SBR.micG=c.createGain();SBR.sfxG=c.createGain();SBR.sfxG.gain.value=.9;SBR.sfxG.connect(SBR.mix);SBR.monG=c.createGain();SBR.monG.gain.value=.5;SBR.monG.connect(c.destination);}
+async function getBuf(k){if(SBR.bufs[k])return SBR.bufs[k];if(k[0]==='c'){const d=SBR.custom[k];if(!d)return null;return SBR.bufs[k]=await ac().decodeAudioData(d.slice(0));}const s=SB_SOUNDS[+k];if(!s)return null;return SBR.bufs[k]=await SB_render(s);}
+async function play(k){mixer();const b=await getBuf(String(k));if(!b)return;const c=ac();if(c.state==='suspended')c.resume();[SBR.sfxG,SBR.monG].forEach(d=>{const s=c.createBufferSource();s.buffer=b;s.connect(d);s.start();SBR.src.push(s);s.onended=()=>{const i=SBR.src.indexOf(s);if(i>=0)SBR.src.splice(i,1);};});}
+function stop(){SBR.src.forEach(s=>{try{s.stop()}catch(_){}});SBR.src.length=0;}
+// your game mic = your real mic + the soundboard, mixed together
+window.vcMic=async function(){if(VC.stream)return;mixer();const c=ac();try{const m=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});c.createMediaStreamSource(m).connect(SBR.micG);VC.real=true;VC.raw=m;}catch(e){VC.real=false;}SBR.micG.connect(SBR.mix);VC.stream=SBR.mix.stream;if(VC.muted)SBR.micG.gain.value=0;};
+window.vcSetMute=function(m){VC.muted=m;if(SBR.micG)SBR.micG.gain.value=m?0:1;};
+function host(){if(typeof Peer==='undefined'){setTimeout(host,3000);return;}try{const p=new Peer('gorsb-'+SBR.code);SBR.peer=p;
+  p.on('connection',cn=>{cn.on('open',()=>{SBR.conns++;cn.send({t:'hi',name:(typeof MP!=='undefined'&&MP.name)||'gorilla',n:SB_SOUNDS.length,names:SB_SOUNDS.map(s=>[s[0],s[1]])});try{flash('📱 Phone soundboard connected!');}catch(_){}vcMic();});
+    cn.on('data',d=>{if(!d)return;if(d.t==='play')play(d.k);else if(d.t==='stop')stop();else if(d.t==='add'&&d.data&&d.data.byteLength<4e6){SBR.custom['c'+d.id]=d.data;delete SBR.bufs['c'+d.id];}else if(d.t==='vol'){mixer();SBR.sfxG.gain.value=Math.max(0,Math.min(2,+d.v||0));}});
+    cn.on('close',()=>{SBR.conns=Math.max(0,SBR.conns-1);});});
+  p.on('error',e=>{if(e&&e.type==='unavailable-id'){SBR.code=String(1000+Math.floor(Math.random()*9000));try{localStorage.setItem('gor_sbcode',SBR.code);}catch(_){}}try{p.destroy();}catch(_){}setTimeout(host,4000);});
+  p.on('disconnected',()=>{try{p.reconnect();}catch(_){}});}catch(_){setTimeout(host,5000);}}
+SBR.play=play;setTimeout(host,1500);
+})();
+// show the code in the menu
+{const _mb=mainButtons;mainButtons=function(){const B=_mb();B.push(bt(60,480,904,56,'📱 PHONE SOUNDBOARD CODE: '+SBR.code,()=>flash('On your phone: coolduidd.github.io/Gorerilla/soundboard.html → PHONE REMOTE → type '+SBR.code)));return B;};}
 // ================= v12 START SCREEN: no music box, INFO / ROADMAP button under ENTER VR, LOOK AT MONSTERS works =================
 const RB_NOTES=[['FORSAKEN GORILLAS v1','1 killer vs the gorillas. Fix the generators (hit the skill checks!), open the exits and escape. Get caught and you go on a meat hook: another gorilla has to touch you to save you. Hooked twice = sacrificed. Hear a heartbeat when the killer is close. Online publics, or play vs bots.']];
 const RB_OLD=['Made with the Rotbone engine'];

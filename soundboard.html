@@ -32,7 +32,9 @@ body.phone header{padding:10px}body.phone .grid{grid-template-columns:repeat(aut
 #phoneBox{display:none}body.phone #phoneBox{display:block}
 .on2{background:var(--ok)!important;border-color:var(--ok)!important;color:#000!important}
 #toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#000c;padding:8px 14px;border-radius:10px;opacity:0;transition:opacity .2s;pointer-events:none}
-</style></head><body>
+#remBox{border-color:#3a6aff}#remCode{width:120px;font:700 22px ui-monospace,monospace;text-align:center;letter-spacing:4px;background:var(--bg);color:var(--txt);border:1px solid var(--line);border-radius:10px;padding:6px}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script></head><body>
 <header>
   <h1>🔊 MEME <b>SOUNDBOARD</b></h1>
   <input type="search" id="q" placeholder="search…">
@@ -44,6 +46,11 @@ body.phone header{padding:10px}body.phone .grid{grid-template-columns:repeat(aut
   <button class="big" id="openSetup">🎙 PLAY THROUGH MY MIC</button>
 </header>
 <main>
+  <div class="panel" id="remBox" style="margin:0 0 14px">
+    <b>🎮 PHONE REMOTE: play sounds INTO the voice chat of my games (Forsaken Gorillas)</b>
+    <p class="note" style="margin:6px 0">No PC needed. In the game, open the menu and find <b>📱 PHONE SOUNDBOARD CODE</b>. Type that code here. Then every button you tap plays through your game mic, so everyone near you hears it.</p>
+    <div class="row"><input id="remCode" inputmode="numeric" maxlength="4" placeholder="code"><button class="big" id="remBtn">Connect</button><span class="note" id="remSt">not connected</span></div>
+  </div>
   <div class="panel" id="phoneBox" style="margin:0 0 14px">
     <b>📱 Quest mode: works in ANY game, even on the Quest by itself</b>
     <ol class="note" style="color:var(--txt)">
@@ -123,6 +130,16 @@ const SOUNDS=[
 ];
 // ---------- audio routing ----------
 const LOUD={on:true};
+const REM={peer:null,conn:null,sent:new Set()};
+const remSt=t=>$('#remSt').textContent=t;
+async function remPlay(P){const c=REM.conn;if(P.rec&&!REM.sent.has(P.rk)){const data=await P.rec.blob.arrayBuffer();if(data.byteLength>4e6){toast('That sound is too big to send (max 4 MB)');return;}c.send({t:'add',id:P.rec.id,data});REM.sent.add(P.rk);}c.send({t:'play',k:P.rk});}
+function remConnect(){const code=$('#remCode').value.trim();if(!/^\d{4}$/.test(code)){remSt('Type the 4 numbers from the game menu');return;}if(typeof Peer==='undefined'){remSt('Could not load the connection part. Check your internet.');return;}
+  try{localStorage.setItem('sb_rcode',code);}catch(_){}if(REM.conn){try{REM.conn.close();}catch(_){}}REM.sent.clear();remSt('connecting…');
+  const go=()=>{const c=REM.peer.connect('gorsb-'+code,{reliable:true});REM.conn=c;const to=setTimeout(()=>{if(!c.open)remSt('Game not found. Is the game open with that code?');},8000);
+    c.on('open',()=>{clearTimeout(to);});c.on('data',d=>{if(d&&d.t==='hi'){remSt('✅ connected to '+d.name+'! Tap any sound.');$('#remBtn').textContent='Disconnect';c.send({t:'vol',v:$('#vol').value/100});}});
+    c.on('close',()=>{remSt('disconnected');$('#remBtn').textContent='Connect';REM.conn=null;});c.on('error',()=>remSt('connection error'));};
+  if(REM.peer&&REM.peer.open)go();else{REM.peer=new Peer();REM.peer.on('open',go);REM.peer.on('error',e=>{if(e.type==='peer-unavailable')remSt('Game not found. Is the game open with that code?');else remSt('error: '+e.type);});}}
+
 const A={mon:null,micCtx:null,micOn:false,micStream:null,sfxG:null,micG:null,monG:null,playing:new Set(),bufs:new Map()};
 function monCtx(){if(!A.mon){A.mon=new AudioContext({latencyHint:'interactive'});A.monG=A.mon.createGain();buildLoud();setVol();}if(A.mon.state==='suspended')A.mon.resume();return A.mon;}
 function buildLoud(){const c=A.mon;try{A.monG.disconnect();}catch(_){}if(!LOUD.on||!document.body.classList.contains('phone')){A.monG.connect(c.destination);return;}
@@ -130,7 +147,7 @@ function buildLoud(){const c=A.mon;try{A.monG.disconnect();}catch(_){}if(!LOUD.o
   const cp=c.createDynamicsCompressor();cp.threshold.value=-24;cp.ratio.value=8;cp.attack.value=.003;cp.release.value=.15;const mk=c.createGain();mk.gain.value=2.2;
   A.monG.connect(hp).connect(pk).connect(cp).connect(mk).connect(c.destination);}
 function setVol(){const v=$('#vol').value/100;if(A.monG)A.monG.gain.value=v;if(A.sfxG)A.sfxG.gain.value=v*$('#sfxVol').value/100;if(A.micG)A.micG.gain.value=$('#micVol').value/100;}
-['#vol','#sfxVol','#micVol'].forEach(s=>$(s).oninput=setVol);
+['#vol','#sfxVol','#micVol'].forEach(s=>$(s).oninput=setVol);$('#vol').addEventListener('change',()=>{if(REM.conn&&REM.conn.open)REM.conn.send({t:'vol',v:$('#vol').value/100});});
 async function renderSynth(s){const c=new OfflineAudioContext(2,Math.ceil(SR*s[2]),SR);const o=c.createGain();o.gain.value=.9;o.connect(c.destination);s[5](c,o);const b=await c.startRendering();let m=0;for(let ch=0;ch<2;ch++){const d=b.getChannelData(ch);for(let i=0;i<d.length;i++)m=Math.max(m,Math.abs(d[i]));}const k=m>0?.85/m:1;for(let ch=0;ch<2;ch++){const d=b.getChannelData(ch);for(let i=0;i<d.length;i++)d[i]*=k;}return b;}
 function playBuf(buf,pad){const nodes=[];
   const go=(ctx,dst)=>{const s=ctx.createBufferSource();s.buffer=buf;s.connect(dst);s.start();nodes.push(s);};
@@ -139,16 +156,16 @@ function playBuf(buf,pad){const nodes=[];
   const item={nodes,pad};A.playing.add(item);nodes[0]&&(nodes[0].onended=()=>{A.playing.delete(item);pad&&pad.querySelector('.bar')&&(pad.querySelector('.bar').style.width=0);});
   if(pad){const bar=pad.querySelector('.bar'),t0=performance.now(),dur=buf.duration*1000;const step=()=>{if(!A.playing.has(item)){bar.style.width=0;return;}bar.style.width=Math.min(100,(performance.now()-t0)/dur*100)+'%';requestAnimationFrame(step);};step();pad.classList.add('hit');setTimeout(()=>pad.classList.remove('hit'),90);}}
 function stopAll(){A.playing.forEach(it=>it.nodes.forEach(n=>{try{n.stop()}catch(_){}}));A.playing.clear();document.querySelectorAll('.bar').forEach(b=>b.style.width=0);}
-$('#stop').onclick=stopAll;
+$('#stop').onclick=()=>{stopAll();if(REM.conn&&REM.conn.open)REM.conn.send({t:'stop'});};
 // ---------- pads ----------
 const PADS=[];
 function addPad(where,name,emoji,c1,c2,getBuf,del){const el=document.createElement('div');el.className='pad'+(del?' mine':'');if(!del){el.style.setProperty('--c1',c1);el.style.setProperty('--c2',c2);}
   const k=KEYS[PADS.length]||'';el.innerHTML=(k?'<kbd>'+k.toUpperCase()+'</kbd>':'')+'<div class="e"></div><div class="n"></div><div class="bar"></div>';el.querySelector('.e').textContent=emoji;el.querySelector('.n').textContent=name;
-  const P={el,name,key:k,play:async()=>{monCtx();try{playBuf(await getBuf(),el);}catch(e){toast('Could not play that one');}}};
+  const P={el,name,key:k,play:async()=>{if(REM.conn&&REM.conn.open){remPlay(P);el.classList.add('hit');setTimeout(()=>el.classList.remove('hit'),90);return;}monCtx();try{playBuf(await getBuf(),el);}catch(e){toast('Could not play that one');}}};
   el.onpointerdown=e=>{if(e.target.classList.contains('x'))return;P.play();};
   if(del){const x=document.createElement('button');x.className='x';x.textContent='✕';x.title='remove';x.onclick=()=>{if(confirm('Remove "'+name+'"?'))del();};el.appendChild(x);}
   where.appendChild(el);PADS.push(P);return P;}
-SOUNDS.forEach(s=>{let p=null;addPad($('#grid'),s[0],s[1],s[3],s[4],()=>p||(p=renderSynth(s)));});
+SOUNDS.forEach((s,i)=>{let p=null;const P=addPad($('#grid'),s[0],s[1],s[3],s[4],()=>p||(p=renderSynth(s)));P.rk=String(i);});
 document.addEventListener('keydown',e=>{if(e.target.matches('input,select,textarea')||e.ctrlKey||e.metaKey||e.altKey)return;if(e.key==='Escape'){stopAll();return;}const P=PADS.find(p=>p.key===e.key.toLowerCase());if(P&&!e.repeat){e.preventDefault();P.play();}});
 $('#q').oninput=()=>{const q=$('#q').value.toLowerCase();PADS.forEach(p=>p.el.style.display=p.name.toLowerCase().includes(q)?'':'none');};
 // ---------- your own sounds (saved in this browser) ----------
@@ -157,7 +174,7 @@ async function dbAll(){try{const d=await db();return await new Promise(r=>{const
 async function dbPut(o){try{const d=await db();return await new Promise(r=>{const q=d.transaction('s','readwrite').objectStore('s').add(o);q.onsuccess=()=>r(q.result);q.onerror=()=>r(null);});}catch(_){return null;}}
 async function dbDel(id){try{const d=await db();d.transaction('s','readwrite').objectStore('s').delete(id);}catch(_){}}
 function mineEmoji(n){const E=[...'😂🤣💀🗿🔥😳🤡👀🐐💯🫡😭'];let h=0;for(const ch of n)h=(h*31+ch.charCodeAt(0))|0;return E[Math.abs(h)%E.length];}
-function addMine(rec){let p=null;const P=addPad($('#mine'),rec.name,mineEmoji(rec.name),0,0,()=>p||(p=rec.blob.arrayBuffer().then(b=>monCtx().decodeAudioData(b))),async()=>{await dbDel(rec.id);P.el.remove();PADS.splice(PADS.indexOf(P),1);});}
+function addMine(rec){let p=null;let P;P=addPad($('#mine'),rec.name,mineEmoji(rec.name),0,0,()=>p||(p=rec.blob.arrayBuffer().then(b=>monCtx().decodeAudioData(b))),async()=>{await dbDel(rec.id);P.el.remove();PADS.splice(PADS.indexOf(P),1);});P.rk='c'+rec.id;P.rec=rec;}
 async function addFiles(files){for(const f of files){if(!f.type.startsWith('audio')&&!/\.(mp3|wav|ogg|m4a|webm|flac|aac)$/i.test(f.name))continue;const rec={name:f.name.replace(/\.[^.]+$/,'').slice(0,30),blob:f};rec.id=await dbPut(rec);addMine(rec);toast('Added '+rec.name);}}
 $('#addBtn').onclick=()=>$('#file').click();$('#file').onchange=e=>addFiles(e.target.files);
 const dr=$('#drop');['dragenter','dragover'].forEach(t=>document.addEventListener(t,e=>{e.preventDefault();dr.classList.add('over');}));['dragleave','drop'].forEach(t=>document.addEventListener(t,e=>{e.preventDefault();if(t==='drop'||e.target===dr)dr.classList.remove('over');}));
@@ -170,6 +187,8 @@ $('#phoneBtn').onclick=()=>phone(!document.body.classList.contains('phone'));
 $('#loudBtn').onclick=()=>{LOUD.on=!LOUD.on;$('#loudBtn').textContent='🔊 MIC BOOST: '+(LOUD.on?'ON':'OFF');$('#loudBtn').classList.toggle('on2',LOUD.on);if(A.mon)buildLoud();};
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&document.body.classList.contains('phone'))wake(true);});
 {let pm=null;try{pm=localStorage.getItem('sb_phone');}catch(_){}if(pm==='1'||(pm===null&&/Android|iPhone|iPad/i.test(navigator.userAgent)))phone(true);}
+$('#remBtn').onclick=()=>{if(REM.conn&&REM.conn.open){REM.conn.close();return;}remConnect();};
+try{const rc=localStorage.getItem('sb_rcode');if(rc)$('#remCode').value=rc;}catch(_){}
 $('#openSetup').onclick=()=>$('#setup').scrollIntoView({behavior:'smooth'});
 const st=t=>$('#status').textContent=t;
 async function listDevs(){const d=await navigator.mediaDevices.enumerateDevices();const fill=(sel,kind,prefer)=>{const cur=sel.value;sel.innerHTML='';d.filter(x=>x.kind===kind).forEach(x=>{const o=document.createElement('option');o.value=x.deviceId;o.textContent=x.label||kind;sel.appendChild(o);});const want=[...sel.options].find(o=>prefer&&prefer.test(o.textContent));if(cur&&[...sel.options].some(o=>o.value===cur))sel.value=cur;else if(want)sel.value=want.value;};
