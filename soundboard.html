@@ -47,9 +47,12 @@ body.phone header{padding:10px}body.phone .grid{grid-template-columns:repeat(aut
 </header>
 <main>
   <div class="panel" id="remBox" style="margin:0 0 14px">
-    <b>🎮 PHONE REMOTE: play sounds INTO the voice chat of my games (Forsaken Gorillas)</b>
-    <p class="note" style="margin:6px 0">No PC needed. In the game, open the menu and find <b>📱 PHONE SOUNDBOARD CODE</b>. Type that code here. Then every button you tap plays through your game mic, so everyone near you hears it.</p>
+    <b>📱 PHONE REMOTE: control another device's soundboard</b>
+    <p class="note" style="margin:6px 0">On your Quest (or PC), open this page and tap <b>USE THIS AS SPEAKER</b>. Type the code it shows here. Then every button you tap on your phone plays on that device. (Codes from the Forsaken Gorillas menu work here too.)</p>
     <div class="row"><input id="remCode" inputmode="numeric" maxlength="4" placeholder="code"><button class="big" id="remBtn">Connect</button><span class="note" id="remSt">not connected</span></div>
+  </div>
+  <div class="panel" id="spkBox" style="margin:0 0 14px">
+    <div class="row" style="margin:0"><button class="big" id="spkBtn">🔊 USE THIS AS SPEAKER</button><span id="spkCode" style="font:800 30px ui-monospace,monospace;letter-spacing:6px"></span><span class="note" id="spkSt">Turn this on on your Quest browser, then control it from your phone.</span></div>
   </div>
   <div class="panel" id="phoneBox" style="margin:0 0 14px">
     <b>📱 Quest mode: works in ANY game, even on the Quest by itself</b>
@@ -133,12 +136,25 @@ const LOUD={on:true};
 const REM={peer:null,conn:null,sent:new Set()};
 const remSt=t=>$('#remSt').textContent=t;
 async function remPlay(P){const c=REM.conn;if(P.rec&&!REM.sent.has(P.rk)){const data=await P.rec.blob.arrayBuffer();if(data.byteLength>4e6){toast('That sound is too big to send (max 4 MB)');return;}c.send({t:'add',id:P.rec.id,data});REM.sent.add(P.rk);}c.send({t:'play',k:P.rk});}
+const SPK={peer:null,on:false,code:'',custom:{},bufs:{},n:0};
+const spkSt=t=>$('#spkSt').textContent=t;
+async function spkPlay(k){const P=PADS.find(p=>p.rk===k);if(P&&!P.rec){P.local();return;}let b=SPK.bufs[k];if(!b){const d=SPK.custom[k];if(!d){if(P)P.local();return;}b=SPK.bufs[k]=await monCtx().decodeAudioData(d.slice(0));}playBuf(b,P?P.el:null);}
+function spkStart(){monCtx();if(typeof Peer==='undefined'){spkSt('Could not load the connection part. Check your internet.');return;}
+  try{SPK.code=localStorage.getItem('sb_spk')||'';}catch(_){}if(!/^\d{4}$/.test(SPK.code))SPK.code=String(1000+Math.floor(Math.random()*9000));try{localStorage.setItem('sb_spk',SPK.code);}catch(_){}
+  const p=new Peer('sbspk-'+SPK.code);SPK.peer=p;SPK.on=true;$('#spkBtn').textContent='⏹ STOP SPEAKER';$('#spkBtn').classList.add('on2');$('#spkCode').textContent=SPK.code;spkSt('starting…');wake(true);
+  p.on('open',()=>spkSt('Type this code on your phone (PHONE REMOTE box). Keep this tab open.'));
+  p.on('connection',c=>{c.on('open',()=>{SPK.n++;spkSt('✅ phone connected ('+SPK.n+')');c.send({t:'hi',name:'speaker '+SPK.code});});
+    c.on('data',d=>{if(!d)return;if(d.t==='play')spkPlay(String(d.k));else if(d.t==='stop')stopAll();else if(d.t==='add'&&d.data&&d.data.byteLength<4e6){SPK.custom['c'+d.id]=d.data;delete SPK.bufs['c'+d.id];}else if(d.t==='vol'){$('#vol').value=Math.round((+d.v||0)*100);setVol();}});
+    c.on('close',()=>{SPK.n=Math.max(0,SPK.n-1);spkSt(SPK.n?'✅ phone connected ('+SPK.n+')':'phone disconnected. Code: '+SPK.code);});});
+  p.on('error',e=>{if(e.type==='unavailable-id'){try{localStorage.removeItem('sb_spk');}catch(_){}p.destroy();SPK.on=false;spkStart();}else spkSt('error: '+e.type);});
+  p.on('disconnected',()=>{try{p.reconnect();}catch(_){}});}
+function spkStop(){if(SPK.peer)SPK.peer.destroy();SPK.peer=null;SPK.on=false;$('#spkBtn').textContent='🔊 USE THIS AS SPEAKER';$('#spkBtn').classList.remove('on2');$('#spkCode').textContent='';spkSt('Speaker off');}
 function remConnect(){const code=$('#remCode').value.trim();if(!/^\d{4}$/.test(code)){remSt('Type the 4 numbers from the game menu');return;}if(typeof Peer==='undefined'){remSt('Could not load the connection part. Check your internet.');return;}
-  try{localStorage.setItem('sb_rcode',code);}catch(_){}if(REM.conn){try{REM.conn.close();}catch(_){}}REM.sent.clear();remSt('connecting…');
-  const go=()=>{const c=REM.peer.connect('gorsb-'+code,{reliable:true});REM.conn=c;const to=setTimeout(()=>{if(!c.open)remSt('Game not found. Is the game open with that code?');},8000);
+  try{localStorage.setItem('sb_rcode',code);}catch(_){}if(REM.conn){try{REM.conn.close();}catch(_){}}REM.sent.clear();remSt('connecting…');REM.tried=false;
+  const go=(pre)=>{pre=typeof pre==='string'?pre:'sbspk-';const c=REM.peer.connect(pre+code,{reliable:true});REM.conn=c;const to=setTimeout(()=>{if(!c.open)remSt('Game not found. Is the game open with that code?');},8000);
     c.on('open',()=>{clearTimeout(to);});c.on('data',d=>{if(d&&d.t==='hi'){remSt('✅ connected to '+d.name+'! Tap any sound.');$('#remBtn').textContent='Disconnect';c.send({t:'vol',v:$('#vol').value/100});}});
     c.on('close',()=>{remSt('disconnected');$('#remBtn').textContent='Connect';REM.conn=null;});c.on('error',()=>remSt('connection error'));};
-  if(REM.peer&&REM.peer.open)go();else{REM.peer=new Peer();REM.peer.on('open',go);REM.peer.on('error',e=>{if(e.type==='peer-unavailable')remSt('Game not found. Is the game open with that code?');else remSt('error: '+e.type);});}}
+  if(REM.peer&&REM.peer.open)go();else{REM.peer=new Peer();REM.peer.on('open',go);REM.peer.on('error',e=>{if(e.type==='peer-unavailable'&&!REM.tried){REM.tried=true;go('gorsb-');return;}if(e.type==='peer-unavailable')remSt('Game not found. Is the game open with that code?');else remSt('error: '+e.type);});}}
 
 const A={mon:null,micCtx:null,micOn:false,micStream:null,sfxG:null,micG:null,monG:null,playing:new Set(),bufs:new Map()};
 function monCtx(){if(!A.mon){A.mon=new AudioContext({latencyHint:'interactive'});A.monG=A.mon.createGain();buildLoud();setVol();}if(A.mon.state==='suspended')A.mon.resume();return A.mon;}
@@ -161,7 +177,7 @@ $('#stop').onclick=()=>{stopAll();if(REM.conn&&REM.conn.open)REM.conn.send({t:'s
 const PADS=[];
 function addPad(where,name,emoji,c1,c2,getBuf,del){const el=document.createElement('div');el.className='pad'+(del?' mine':'');if(!del){el.style.setProperty('--c1',c1);el.style.setProperty('--c2',c2);}
   const k=KEYS[PADS.length]||'';el.innerHTML=(k?'<kbd>'+k.toUpperCase()+'</kbd>':'')+'<div class="e"></div><div class="n"></div><div class="bar"></div>';el.querySelector('.e').textContent=emoji;el.querySelector('.n').textContent=name;
-  const P={el,name,key:k,play:async()=>{if(REM.conn&&REM.conn.open){remPlay(P);el.classList.add('hit');setTimeout(()=>el.classList.remove('hit'),90);return;}monCtx();try{playBuf(await getBuf(),el);}catch(e){toast('Could not play that one');}}};
+  const P={el,name,key:k,local:async()=>{monCtx();try{playBuf(await getBuf(),el);}catch(e){toast('Could not play that one');}},play:async()=>{if(REM.conn&&REM.conn.open){remPlay(P);el.classList.add('hit');setTimeout(()=>el.classList.remove('hit'),90);return;}P.local();}};
   el.onpointerdown=e=>{if(e.target.classList.contains('x'))return;P.play();};
   if(del){const x=document.createElement('button');x.className='x';x.textContent='✕';x.title='remove';x.onclick=()=>{if(confirm('Remove "'+name+'"?'))del();};el.appendChild(x);}
   where.appendChild(el);PADS.push(P);return P;}
@@ -187,6 +203,8 @@ $('#phoneBtn').onclick=()=>phone(!document.body.classList.contains('phone'));
 $('#loudBtn').onclick=()=>{LOUD.on=!LOUD.on;$('#loudBtn').textContent='🔊 MIC BOOST: '+(LOUD.on?'ON':'OFF');$('#loudBtn').classList.toggle('on2',LOUD.on);if(A.mon)buildLoud();};
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&document.body.classList.contains('phone'))wake(true);});
 {let pm=null;try{pm=localStorage.getItem('sb_phone');}catch(_){}if(pm==='1'||(pm===null&&/Android|iPhone|iPad/i.test(navigator.userAgent)))phone(true);}
+$('#spkBtn').onclick=()=>SPK.on?spkStop():spkStart();
+if(/OculusBrowser|Quest/i.test(navigator.userAgent)){document.body.classList.remove('phone');}
 $('#remBtn').onclick=()=>{if(REM.conn&&REM.conn.open){REM.conn.close();return;}remConnect();};
 try{const rc=localStorage.getItem('sb_rcode');if(rc)$('#remCode').value=rc;}catch(_){}
 $('#openSetup').onclick=()=>$('#setup').scrollIntoView({behavior:'smooth'});
