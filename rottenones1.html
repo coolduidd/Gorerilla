@@ -820,7 +820,7 @@ class Panel{constructor(w,h,x,y,z,ry,draw,o){o=o||{};this.w=w;this.h=h;this.k=o.
 const uiDirty=()=>panels.forEach(p=>p.dirty=true);
 const hoverM=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({color:0xffd98a,transparent:true,opacity:.22,depthWrite:false,fog:false}));hoverM.visible=false;scene.add(hoverM);
 function hover(p,b){if(!b){hoverM.visible=false;return;}const s=1/p.k;p.m.add(hoverM);hoverM.position.set((b.x+b.w/2)*s-p.w/2,p.h/2-(b.y+b.h/2)*s,.006);hoverM.scale.set(b.w*s,b.h*s,1);hoverM.visible=true;}
-function press(p,b){play('click',.6);b.fn();uiDirty();}
+function press(p,b){play('click',.6);b.fn();uiDirty();if(p.m.parent)p.draw();}
 const _ro=new V3(),_rd=new V3(),_iv=new THREE.Matrix4();
 function castPanels(o,d,max){let best=null;for(const p of panels){if(!p.m.parent)continue;_iv.copy(p.m.matrixWorld).invert();_ro.copy(o).applyMatrix4(_iv);_rd.copy(d).transformDirection(_iv);if(_rd.z>=-.02||_ro.z<=0)continue;const t=-_ro.z/_rd.z;if(t>max||(best&&t>best.t))continue;const u=_ro.x+_rd.x*t,v=_ro.y+_rd.y*t;if(Math.abs(u)>p.w/2||Math.abs(v)>p.h/2)continue;best={p,t,b:p.hit(u,v)};}return best;}
 // item pictures
@@ -1131,7 +1131,7 @@ function frame(dt){const t=clock.elapsedTime;
   vcTick(dt);syncAvatars(dt);
   if(M.active&&!inLobby){uFl.value=calm?1:Math.random()<.02?rr(.35,.7):Math.min(1,uFl.value+dt*8);let md=99;bots.forEach(g=>{if(g.userData.alive){botWalk(g,dt);g.av.glow(revealed());g.av.root.visible=revealed()||Math.hypot(g.position.x-hw.x,g.position.z-hw.z)<24;}});aiMons.forEach(g=>{botWalk(g,dt);md=Math.min(md,Math.hypot(g.position.x-hw.x,g.position.z-hw.z));if(Math.random()<dt*.12&&M.grace<=0){g.av.jawT=.9;playAt(Math.random()<.4?'roar':'growl',g.position.x,g.position.z,.8,22,{w:.4});}});for(const id in avs)if(M.roles[id]==='monster')md=Math.min(md,poses[id]?poses[id].h.distanceTo(hw):99);
     if(me.role==='survivor'&&!me.eliminated&&md<13&&M.grace<=0){beat-=dt;if(beat<=0){beat=mix(.42,1.05,clamp(md/13,0,1));const v=clamp(1-md/13,0,1);play('beat',1.1*v,{r:1.25-.2*beat,w:0});}}dust.position.y=Math.sin(t*.3)*.08;}
-  if(inLobby){lurkTick(dt);mirrorTick(dt);miniTick(dt);crateTick(dt);panels.forEach(p=>{if(p.dirty)p.draw();});yardTick(dt);flames.forEach((f,i)=>{const n=vn(t*4.2+i*7,i,0);f.scale.set(.42+n*.2,.6+vn(t*6+i*3,1,i)*.5,1);f.position.y=.12+f.scale.y*.44;f.material.opacity=.55+n*.45;});}
+  if(inLobby){lurkTick(dt);mirrorTick(dt);miniTick(dt);crateTick(dt);{let b=null,bd=1e9;for(const p of panels)if(p.dirty&&p.m.visible){const d=(p.m.position.x+LX-hw.x)**2+(p.m.position.z-hw.z)**2;if(d<bd){bd=d;b=p;}}if(b)b.draw();}yardTick(dt);flames.forEach((f,i)=>{const n=vn(t*4.2+i*7,i,0);f.scale.set(.42+n*.2,.6+vn(t*6+i*3,1,i)*.5,1);f.position.y=.12+f.scale.y*.44;f.material.opacity=.55+n*.45;});}
   else{if(lurk)lurk.av.show(false);if(mini.on)miniSet(false);}petTick(dt);tvTick(dt);if(!inLobby){liftTick(dt);arrTick(dt);garCull();}else if(arr.g)arr.g.visible=false;hpTick(dt);tearTick(dt);fxTick(dt);smTick(dt);nbTick(dt);lvTick(dt);rcOpen(dt);rcTick(dt);
   uGT.value=t%1000;uPulse.value=.85+.25*Math.sin(t*2.4);updateChunks(dt);if(!inLobby)hudTick();musicTick(dt);
   fade=Math.max(0,fade-dt*1.1);fadeM.material.opacity=Math.min(1,fade*1.4);fadeM.material.color.setHex(me.eliminated&&!me.escaped&&!inLobby?0x2a0000:0);fadeM.visible=fade>0;}
@@ -1837,7 +1837,7 @@ function padTick(a,p,dt){if(p.m&&!a.pad){a.pad=padMesh();a.av.root.add(a.pad);a.
 // ================= Your baby has a name, and it says hi back =================
 let petName='',pnEdit=false;const PNB=/FUCK|SHIT|BITCH|CUNT|NIGG|NIGA|FAG|DICK|COCK|PUSSY|SEX|RAPE|PENIS|PORN|HITLER|NAZI|WHORE|SLUT|ASS$|^ASS/,cleanPn=s=>{s=String(s||'').toUpperCase().replace(/[^A-Z ]/g,'').replace(/ +/g,' ').trim().slice(0,10);return PNB.test(s.replace(/ /g,''))?'':s;};petName=cleanPn(LS.get('ro1_petname',''));
 window.pnGet=()=>petName;
-function petTags(){const f=(b,n)=>{if(b.tn!==n){if(b.tg){b.root.remove(b.tg);b.tg.material.map.dispose();b.tg.material.dispose();b.tg=null;}b.tn=n;if(n){b.tg=nameTag(n,'#ffe08a');b.root.add(b.tg);}}if(!b.tg)return;const d=b.p.distanceTo(hw);b.tg.visible=d<9;if(!b.tg.visible)return;_bq.copy(b.root.quaternion).invert();const k=1/(b.root.scale.x||1);b.tg.position.set(0,(b.st===1?.03:0)+.36,0).applyQuaternion(_bq).multiplyScalar(k);if(b.st===1)b.tg._be.set(0,Math.atan2(hw.x-b.p.x,hw.z-b.p.z),0);b.tg.quaternion.setFromEuler(_be).premultiply(_bq);b.tg.scale.setScalar(.42*k);};myBabies.forEach(b=>f(b,petName));for(const id in theirBabies)theirBabies[id].forEach(b=>f(b,lobby[id]?lobby[id].pn||'':''));}
+function petTags(){const f=(b,n)=>{if(b.tn!==n){if(b.tg){b.root.remove(b.tg);b.tg.material.map.dispose();b.tg.material.dispose();b.tg=null;}b.tn=n;if(n){b.tg=nameTag(n,'#ffe08a');b.root.add(b.tg);}}if(!b.tg)return;const d=b.p.distanceTo(hw);b.tg.visible=d<9;if(!b.tg.visible)return;_bq.copy(b.root.quaternion).invert();const k=1/(b.root.scale.x||1);b.tg.position.set(0,(b.st===1?.03:0)+.36,0).applyQuaternion(_bq).multiplyScalar(k);_be.set(0,Math.atan2(hw.x-b.p.x,hw.z-b.p.z),0);b.tg.quaternion.setFromEuler(_be).premultiply(_bq);b.tg.scale.setScalar(.42*k);};myBabies.forEach(b=>f(b,petName));for(const id in theirBabies)theirBabies[id].forEach(b=>f(b,lobby[id]?lobby[id].pn||'':''));}
 const seeBaby=()=>{const b=myBabies[0];if(!b||!b.root.visible||!playing)return null;ta.copy(b.p);ta.y+=.12;ta.sub(hw);const d=ta.length();camera.getWorldDirection(fwd);return d<3.2&&(d<.45||fwd.dot(ta)/d>.86)?b:null;};
 function babyHi(b){const t=clock.elapsedTime;if(!b||(b.hiT||0)>t)return;b.hiT=t+2.6;b.act=1;b.actT=2.5;b.talk=5;b.face=2.5;b.goal=null;b.hello=8;playAt('babyhi',b.p.x,b.p.z,1,8,{d:.35});}
 const hey={s:0,q:0,on:false};
@@ -1846,7 +1846,8 @@ function heyTick(dt){// you look at it and say something short, like "hi": it sa
   // or wave a hand at it
   if(renderer.xr.isPresenting&&!sm.on)for(const h of hands){if(!h.src||h.pet||h.touch||h.vp.y<hw.y-.4){h.wn=0;continue;}camera.getWorldQuaternion(_bq).invert();const v=_bv.copy(h.pv||_bv.set(0,0,0)).applyQuaternion(_bq).x,g=v>.45?1:v<-.45?-1:0;h.wt=(h.wt||0)-dt;if(h.wt<0)h.wn=0;if(g&&g!==h.wd){h.wd=g;h.wn=(h.wn||0)+1;h.wt=.55;if(h.wn>=4){h.wn=0;babyHi(seeBaby());}}}}
 addEventListener('keydown',e=>{if(e.code==='KeyH'&&playing&&e.target.tagName!=='INPUT')babyHi(seeBaby());});
-function lvTick(dt){welcome();cheerTick(dt);awayTick(dt);petTags();heyTick(dt);}
+// one broken little thing must never freeze the whole game
+const lvBad={};function lvTick(dt){for(const f of[welcome,cheerTick,awayTick,petTags,heyTick]){if(lvBad[f.name]>3)continue;try{f(dt);}catch(e){lvBad[f.name]=(lvBad[f.name]||0)+1;console.error(f.name,e);}}}
 
 // ================= Lobby boards =================
 const LET='ABCDEFGHJKLMNPQRSTUVWXYZ',ui={tab:'hat',sel:'',pv:'gorilla',ps:'',show:0,showC:0xffffff};let typed='';
