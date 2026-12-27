@@ -123,15 +123,20 @@ function joinRoom(){
   if(code.length!==4){say('Type the 4-letter room code first.');return;}
   closePeer();clearMatch();say('Joining...');
   net.peer=new Peer();
-  net.peer.on('open',id=>{
+  let tries=0;
+  const tryConnect=id=>{
+    tries++;
     const c=net.peer.connect('rotten1st-'+code,{reliable:true});
     c.on('open',()=>{net.hostConn=c;net.isHost=false;net.myId=id;net.inRoom=true;net.code=code;
       lobby={};lobby[id]={name:myName,vote:myVote,skin:skinId};
       c.send({t:'join',name:myName,skin:skinId,vote:myVote});say('Joined room '+code+'. Wait for the host to start.');renderMenu();});
     c.on('data',onClientMsg);
     c.on('close',()=>{say('Disconnected from the host.');soloMode();});
-  });
-  net.peer.on('error',e=>say('Could not join: '+e.type));
+  };
+  net.peer.on('open',id=>tryConnect(id));
+  net.peer.on('error',e=>{
+    if(e.type==='peer-unavailable'&&tries<6){say('Looking for room '+code+'... (try '+tries+')');setTimeout(()=>{if(net.peer&&!net.inRoom)tryConnect(net.peer.id);},1500);return;}
+    say(e.type==='peer-unavailable'?'No room '+code+' found. Check the code, and make sure the host made it on THIS page and is still on the menu.':'Could not join: '+e.type);});
 }
 function dropPlayer(id){
   delete lobby[id];delete net.conns[id];delete poses[id];
