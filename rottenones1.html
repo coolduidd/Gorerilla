@@ -7,8 +7,8 @@
 <style>
   html,body{margin:0;height:100%;background:#050403;overflow:hidden;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:#efe3cc}
   canvas{display:block}
-  #menu{position:fixed;inset:0;overflow:auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;text-align:center;padding:24px 16px;box-sizing:border-box;background:radial-gradient(ellipse at 50% 45%,rgba(8,4,3,.5),rgba(5,3,2,.9) 75%)}
-  h1{margin:0;font:700 clamp(46px,10vw,112px)/.95 Georgia,"Times New Roman",serif;letter-spacing:.05em;color:#d6402a;text-shadow:0 0 34px rgba(214,40,16,.55),0 3px 0 #3a0a04}
+  #menu{position:fixed;inset:0;overflow:auto;display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:min(16px,2vh);text-align:center;padding:min(24px,2.5vh) 16px;box-sizing:border-box;background:radial-gradient(ellipse at 50% 45%,rgba(8,4,3,.5),rgba(5,3,2,.9) 75%)}
+  h1{margin:0;font:700 clamp(34px,min(10vw,12vh),112px)/.95 Georgia,"Times New Roman",serif;letter-spacing:.05em;color:#d6402a;text-shadow:0 0 34px rgba(214,40,16,.55),0 3px 0 #3a0a04}
   .card{display:flex;flex-direction:column;gap:14px;align-items:center;background:rgba(20,13,10,.82);border:1px solid #8a6430;border-radius:20px;padding:20px 24px;width:min(440px,92vw);box-sizing:border-box}
   .row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;align-items:center;width:100%}
   button{font:800 16px system-ui,sans-serif;padding:13px 18px;border-radius:12px;border:2px solid #8a5a34;background:#40211c;color:#f6ead4;cursor:pointer}
@@ -20,6 +20,7 @@
   #msg{min-height:1.3em;color:#ffb27a;font-weight:600;font-size:15px;max-width:420px}
   #track{width:100%;height:12px;border-radius:9px;background:#0d0907;overflow:hidden;border:1px solid #6a4a28}#bar{height:100%;width:0;background:linear-gradient(90deg,#8a1f16,#ff8a5a)}
   #hud{position:fixed;top:14px;left:0;right:0;text-align:center;font-weight:800;font-size:19px;pointer-events:none;text-shadow:0 2px 6px #000}
+  #how{position:relative;width:min(560px,92vw,calc(34vh*16/9));aspect-ratio:16/9;border:2px solid #8a6430;border-radius:16px;overflow:hidden;background:#000;flex:none}#how video{width:100%;height:100%;object-fit:contain;display:block}#howB{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:20px;background:rgba(138,31,22,.94);border-color:#ff8a5a}#how.on #howB{left:auto;right:10px;top:10px;transform:none;font-size:15px;padding:9px 13px}#howX{position:absolute;left:10px;top:10px;padding:6px 11px;font-size:15px;opacity:.85}#how.min{width:auto;aspect-ratio:auto;border:0;background:none;overflow:visible}#how.min video,#how.min #howX{display:none}#how.min #howB{position:static;transform:none;font-size:17px;padding:12px 18px}
   #dot{position:fixed;left:50%;top:50%;width:8px;height:8px;margin:-4px;border-radius:50%;background:#ffe6a8;pointer-events:none;display:none;opacity:.45}
 </style>
 </head>
@@ -27,6 +28,7 @@
 <div id="hud"></div><div id="dot"></div>
 <div id="menu">
   <h1>ROTTEN ONES</h1>
+  <div id="how"><video id="howV" src="rottenones1_howto.mp4" poster="rottenones1_howto.jpg" playsinline muted preload="none" aria-label="How to play video, with voice and captions"></video><button id="howB">▶ HOW TO PLAY</button><button id="howX" aria-label="Hide the how to play video">✕</button></div>
   <div class="card">
     <div id="load" style="width:100%"><div style="margin-bottom:10px;font-weight:700">Waking up the monsters…</div><div id="track"><div id="bar"></div></div></div>
     <div id="go" style="display:none;width:100%">
@@ -1013,7 +1015,7 @@ function petBoard(){new Panel(1.5,1.032,PBX[0],1.36,PBX[1],PBX[2],(g,p,W,Hh)=>{p
 // ================= Lobby TV =================
 // CC-licensed Blender Foundation shorts from Wikimedia Commons, one local clip, your own file, or (on a computer) YouTube
 const WK='https://upload.wikimedia.org/wikipedia/commons/',wk=(h,n)=>{const e=encodeURIComponent(n);return[WK+'transcoded/'+h+'/'+e+'/'+e+'.480p.vp9.webm',WK+'transcoded/'+h+'/'+e+'/'+e+'.360p.vp9.webm',WK+'transcoded/'+h+'/'+e+'/'+e+'.480p.webm'].concat(/\.webm$/.test(n)&&!/4K/.test(n)?[WK+h+'/'+e]:[]);};
-const TVC=[['Bunny Clip','30 seconds',['rottenones1_tv.mp4']],['Big Buck Bunny','10 minutes',wk('c/c0','Big_Buck_Bunny_4K.webm')],['Llama Drama','1 minute',wk('d/d0','Caminandes-_Llama_Drama_-_Short_Movie.ogv')],['Gran Dillama','2 minutes',wk('7/7c',"Caminandes_-_Gran_Dillama_-_Blender_Foundation's_new_Open_Movie.webm")],['Llamigos','2 minutes',wk('a/ab','Caminandes_3_-_Llamigos_-_Blender_Animated_Short.webm')]];
+const TVC=[['Bunny Clip','30 seconds',['rottenones1_tv.mp4']],['Big Buck Bunny','10 minutes',wk('c/c0','Big_Buck_Bunny_4K.webm')],['Llama Drama','1 minute',wk('d/d0','Caminandes-_Llama_Drama_-_Short_Movie.ogv')],['Gran Dillama','2 minutes',wk('7/7c',"Caminandes_-_Gran_Dillama_-_Blender_Foundation's_new_Open_Movie.webm")],['Llamigos','2 minutes',wk('a/ab','Caminandes_3_-_Llamigos_-_Blender_Animated_Short.webm')],['How To Play','start here!',['rottenones1_howto.mp4']]];
 const TVN=['','Big Buck Bunny 4K.webm','Caminandes- Llama Drama - Short Movie.ogv',"Caminandes - Gran Dillama - Blender Foundation's new Open Movie.webm",'Caminandes 3 - Llamigos - Blender Animated Short.webm'];
 const TVW=1.94,TVH=TVW*9/16,TVP=[8.5,2.92,5];
 const tv={c:-1,mode:'',t0:0,vol:.7,v:null,msg:'',src:0,file:null,fname:'',yt:'',ytf:null,panel:null,bar:null,scr:null,obj:null,near:0};
@@ -1042,9 +1044,9 @@ function tvBuild(){const v=tv.v=document.createElement('video');v.crossOrigin='a
   v.addEventListener('loadedmetadata',()=>{if(tv.at>1&&v.duration>5)v.currentTime=tv.at%v.duration;});v.addEventListener('playing',tvShow);v.addEventListener('loadeddata',tvShow);
   const t=tv.tex=new THREE.Texture(v);t.generateMipmaps=false;t.encoding=THREE.sRGBEncoding;t.minFilter=t.magFilter=THREE.LinearFilter;
   const P=tv.panel=new Panel(TVW,TVH,TVP[0],TVP[1],TVP[2],-X90,(g,p,W,Hh)=>{g.fillStyle='#0b1018';g.fillRect(0,0,W,Hh);if(tv.mode&&tv.mode!=='yt'&&tv.scr.visible){g.fillStyle='#000';g.fillRect(0,0,W,Hh);return;}if(tv.mode==='yt'){const vr=renderer.xr.isPresenting;p.text(vr?'This is a YouTube video':'YouTube is playing',W/2,Hh/2-120,46,'#fff','center',800);if(vr){p.text('YouTube does not let VR games show its videos.',W/2,Hh/2-58,29,'#9fb0c8','center',600);p.btn(W/2-300,Hh/2-16,600,104,'WATCH ON THE BIG SCREEN',()=>{imp.yt=tv.yt;tvStop();ytBig();},{col:'#a01818',bc:'#ff9a8a',sz:36});p.btn(W/2-150,Hh/2+110,300,60,'OTHER CHANNELS',()=>tvStop(),{sz:25});}return;}
-    p.text('GORILLA TV',34,50,44,'#ff6a4a','left',900);p.text(tv.msg||'Pick something to watch',W-34,52,24,'#9fb0c8','right',600,W-400);const T=[...TVC.map((c,i)=>[c[0],c[1],()=>tvPick(i),['#3a6a2a','#2a4a7a','#7a5a2a','#7a3a2a','#2a6a70'][i]]),['My Video',tv.file?tv.fname:'pick one on the menu',tvFile,'#5a2a7a'],['Import','paste a link',()=>impOpen(),'#a01818']];
-    ['Films by the','Blender Foundation','(CC BY)'].forEach((q,i)=>p.text(q,W-34-((W-116)/8),Hh*.68+i*28,19,'#6f7f96','center',600));
-    T.forEach((q,i)=>{const w=(W-68-3*16)/4,x=34+(i%4)*(w+16),h=(Hh-130-16)/2,y=96+(i/4|0)*(h+16);p.btn(x,y,w,h,'',q[2],{col:q[3],bc:'rgba(255,255,255,.35)',r:14});g.fillStyle='rgba(255,255,255,.9)';g.beginPath();const cx=x+w/2,cy=y+h*.36;g.moveTo(cx-15,cy-20);g.lineTo(cx+21,cy);g.lineTo(cx-15,cy+20);g.fill();p.text(q[0],cx,y+h*.68,25,'#fff','center',800,w-16);p.text(q[1],cx,y+h*.85,18,'rgba(255,255,255,.75)','center',600,w-16);});},{bare:1,k:500});
+    p.text('GORILLA TV',34,50,44,'#ff6a4a','left',900);p.text(tv.msg||'Pick something to watch',W-34,52,24,'#9fb0c8','right',600,W-400);const ch=[5,0,1,2,3,4],T=[...ch.map(i=>[TVC[i][0],TVC[i][1],()=>tvPick(i),['#3a6a2a','#2a4a7a','#7a5a2a','#7a3a2a','#2a6a70','#b0541a'][i]]),['My Video',tv.file?tv.fname:'pick one on the menu',tvFile,'#5a2a7a'],['Import','paste a link',()=>impOpen(),'#a01818']];
+    p.text('Cartoons by the Blender Foundation (CC BY)',W/2,Hh-14,15,'#6f7f96','center',600);
+    T.forEach((q,i)=>{const w=(W-68-3*16)/4,x=34+(i%4)*(w+16),h=(Hh-138-16)/2,y=96+(i/4|0)*(h+16);p.btn(x,y,w,h,'',q[2],{col:q[3],bc:'rgba(255,255,255,.35)',r:14});g.fillStyle='rgba(255,255,255,.9)';g.beginPath();const cx=x+w/2,cy=y+h*.36;g.moveTo(cx-15,cy-20);g.lineTo(cx+21,cy);g.lineTo(cx-15,cy+20);g.fill();p.text(q[0],cx,y+h*.68,25,'#fff','center',800,w-16);p.text(q[1],cx,y+h*.85,18,'rgba(255,255,255,.75)','center',600,w-16);});},{bare:1,k:500});
   const fr=new Geo(),e=.045;for(const q of[[0,TVH/2+e/2,TVW+e*2,e],[0,-TVH/2-e/2,TVW+e*2,e],[TVW/2+e/2,0,e,TVH],[-TVW/2-e/2,0,e,TVH]])fr.add(box(q[2],q[3],.07),0x101114,{at:[q[0],q[1],-.012],s:.55});fr.add(box(TVW+e,TVH+e,.05),0x0a0a0c,{at:[0,0,-.035]});fr.add(box(.3,.22,.12),0x1a1a1e,{at:[0,0,-.1]});fr.add(sphG(.008,8,6),0xff3020,{at:[TVW/2-.05,-TVH/2-e/2,.026],g:1.5});P.m.add(new THREE.Mesh(fr.done(),charM));
   tv.scr=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({map:t,fog:false,toneMapped:false}));tv.scr.position.z=.008;tv.scr.visible=false;P.m.add(tv.scr);if(LS.get('ro1_tvcv',0))tvMode2(true);
   tv.bar=new Panel(1.86,.22,8.47,2.165,5,-X90,(g,p,W,Hh)=>{const on=!!tv.mode,B=[['CHANNELS',()=>{tv.msg='';if(net.inRoom&&tv.mode==='ch')tvPick(-1);else tvStop();},185],[(tv.mode==='yt'?tv.pz:tv.v.paused)?'PLAY':'PAUSE',tvPause,118],['–',()=>{tv.vol=Math.max(0,tv.vol-.15);},62],['+',()=>{tv.vol=Math.min(1,tv.vol+.15);},62]];let x=12;B.forEach((b,i)=>{p.btn(x,12,b[2],Hh-24,b[0],b[1],{sz:i>1?42:23,off:!on&&i<2});x+=b[2]+10;});const pl=on&&tv.mode!=='yt';p.text(pl?tvT(tv.v.currentTime||0):'VOL '+Math.round(tv.vol*100),W-16,Hh/2+1,21,'#cbb99c','right',800);if(pl)p.btn(x+4,12,W-x-82,Hh-24,'NO PICTURE?',()=>tvMode2(!tv.cv),{sz:24,on:tv.cv});},{k:420});
@@ -1261,14 +1263,20 @@ const steps=[()=>{GOR=buildGorilla();},()=>{BABY=buildBaby();},...MON.flatMap(m=
   freeze(stand(new Avatar({kind:'gorilla',fur:0xd89a24,pat:'gold',cos:{hat:'crown'}}),LX,1.3,0,0,1.02,[.27,.09,.3],[-.3,1.5,.2],.1));},
   ...Object.keys(COS).map(id=>()=>makeThumb(id)),...REEL.order.map(v=>()=>skinFace(v)),()=>{makePanels();petBoard();buildReel();buildBeams();tvBuild();}];
 let si=0;function load(){const t=performance.now();while(si<steps.length&&performance.now()-t<30)steps[si++]();$('bar').style.width=(si/steps.length*100|0)+'%';if(si<steps.length)return setTimeout(load,0);ready=true;$('load').style.display='none';$('go').style.display='';renderMenu();renderer.compile(scene,camera);}
+// ---- how to play video on the start screen: plays quietly while the game loads, one tap turns the voice on ----
+const howV=$('howV'),howD=$('how'),howB=$('howB');let howS=0;function howUi(){const on=!howV.paused&&!howV.ended;howD.classList.toggle('on',on);howB.textContent=on?(howV.muted?'🔊 TAP FOR SOUND':'🔇 MUTE'):'▶ HOW TO PLAY';}
+function howStop(min){howV.pause();if(min)howD.classList.add('min');howUi();}
+howB.onclick=()=>{const p=!howV.paused&&!howV.ended;howD.classList.remove('min');if(p&&!howV.muted){howV.muted=true;howUi();return;}howV.muted=false;if(!howS||howV.ended)howV.currentTime=0;howS=1;const q=howV.play();q&&q.catch&&q.catch(()=>{});howUi();};howV.onclick=()=>{howV.paused?howB.onclick():howStop();};
+$('howX').onclick=()=>{howStop(1);LS.set('ro1_how',1);};for(const e of['play','pause','ended','volumechange'])howV.addEventListener(e,howUi);howV.addEventListener('ended',()=>{LS.set('ro1_how',1);howS=0;});howV.addEventListener('error',()=>howD.style.display='none');
+if(LS.get('ro1_how',0))howD.classList.add('min');else{howV.muted=true;const q=howV.play();q&&q.catch&&q.catch(()=>{});}
 function showMenu(v){menu.style.display=v?'flex':'none';$('dot').style.display=v?'none':'block';if(v){playing=false;try{document.exitPointerLock();}catch(_){}changed();renderMenu();}}
-function enter(){startAudio();playing=true;showMenu(false);if(inLobby)enterLobby();changed();}
+function enter(){howStop(1);LS.set('ro1_how',1);startAudio();playing=true;showMenu(false);if(inLobby)enterLobby();changed();}
 $('flatBtn').onclick=()=>{if(ready)enter();};
 $('name').onchange=e=>{myName=e.target.value.trim().slice(0,14)||myName;LS.set('gc_name',myName);changed();};
 $('joinBtn').onclick=()=>joinRoom($('code').value);$('createBtn').onclick=createRoom;
 if(navigator.xr)navigator.xr.isSessionSupported('immersive-vr').then(ok=>{if(!ok)noVR('No VR headset found. You can still play on screen!');}).catch(()=>{});else noVR('Open this page in your headset browser for VR. You can still play on screen!');
 function noVR(t){vrBtn.disabled=true;$('msg').textContent=t;}
-vrBtn.onclick=async()=>{if(!ready)return;startAudio();try{const s=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor','bounded-floor']});s.addEventListener('end',()=>{hands.forEach(h=>h.ray.visible=false);wrist.m.visible=false;camera.position.set(0,1.7,0);camera.rotation.set(0,0,0);showMenu(true);});await renderer.xr.setSession(s);impXR(s);uiDirty();if(renderer.xr.setFoveation)renderer.xr.setFoveation(.7);playing=true;showMenu(false);changed();setTimeout(()=>{if(inLobby)enterLobby();},350);}catch(e){say('Could not start VR: '+e.message);}};
+vrBtn.onclick=async()=>{if(!ready)return;howStop(1);LS.set('ro1_how',1);startAudio();try{const s=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor','bounded-floor']});s.addEventListener('end',()=>{hands.forEach(h=>h.ray.visible=false);wrist.m.visible=false;camera.position.set(0,1.7,0);camera.rotation.set(0,0,0);showMenu(true);});await renderer.xr.setSession(s);impXR(s);uiDirty();if(renderer.xr.setFoveation)renderer.xr.setFoveation(.7);playing=true;showMenu(false);changed();setTimeout(()=>{if(inLobby)enterLobby();},350);}catch(e){say('Could not start VR: '+e.message);}};
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();if(!renderer.xr.isPresenting)renderer.setSize(innerWidth,innerHeight);});
 renderer.setAnimationLoop(()=>{const dt=Math.min(clock.getDelta(),.05);if(ready&&!window.__stop)frame(dt);if(ready&&!window.__stop)renderer.render(scene,camera);});
 setTimeout(load,30);
